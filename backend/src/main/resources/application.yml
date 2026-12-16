@@ -59,6 +59,10 @@ spring:
       password: ${REDIS_PASSWORD:}
       ssl:
         enabled: ${REDIS_SSL_ENABLED:false}
+      # Fail fast: the app works without Redis, so a slow or missing Redis must not hold requests up.
+      # (Lettuce otherwise waits 10 s to connect and 60 s per command.)
+      connect-timeout: ${REDIS_CONNECT_TIMEOUT:2s}
+      timeout: ${REDIS_TIMEOUT:2s}
       repositories:
         enabled: false
 
@@ -139,6 +143,10 @@ management:
   endpoint:
     health:
       show-details: when-authorized
+  health:
+    redis:
+      # Redis is optional (rate limits, sign-out revocation, caching), so it must not mark the app DOWN.
+      enabled: false
   metrics:
     tags:
       application: ${spring.application.name}

@@ -48,7 +48,7 @@ Limits are counted in Redis, so they hold across restarts and across several ser
 | Try the demo | 5 per IP address per hour, and 500 a day in total |
 | AI assistant | 30 per user, and 60 per IP address, per 10 minutes |
 
-Going over a limit returns HTTP 429 with a `Retry-After` header. If Redis is unreachable, requests are allowed, so an outage doesn't lock everyone out.
+Going over a limit returns HTTP 429 with a `Retry-After` header. If Redis is unreachable, the limits are counted in the server's memory instead: they still apply, but reset when the server restarts and are not shared between instances.
 
 ### Demo accounts
 
@@ -113,4 +113,4 @@ cd frontend && npm audit
 ## Known limitations
 
 - Sign-in tokens are kept in the browser's `localStorage`. The Content-Security-Policy is the main defence against a script reading them; moving the refresh token into an `HttpOnly` cookie would be stronger.
-- If Redis is down, signed-out tokens are accepted until they expire (at most 15 minutes for an access token) and rate limits are not enforced. This trades some protection for staying available.
+- If Redis is down, signed-out tokens are accepted until they expire (at most 15 minutes for an access token), and rate limits fall back to per-server memory. This trades some protection for staying available. After a failed call the server skips Redis for 30 seconds, so an outage doesn't slow every request down, and it logs the outage and the recovery once each.

@@ -1,5 +1,6 @@
 package com.carbontrack.service.impl;
 
+import com.carbontrack.config.RedisGuard;
 import com.carbontrack.service.TokenBlacklistService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -12,15 +13,21 @@ import java.util.concurrent.TimeUnit;
 public class TokenBlacklistServiceImpl implements TokenBlacklistService {
 
     private final StringRedisTemplate redisTemplate;
+    private final RedisGuard guard;
     private static final String BLACKLIST_PREFIX = "jwt:blacklist:";
 
-    public TokenBlacklistServiceImpl(StringRedisTemplate redisTemplate) {
+    public TokenBlacklistServiceImpl(StringRedisTemplate redisTemplate, RedisGuard guard) {
         this.redisTemplate = redisTemplate;
+        this.guard = guard;
     }
 
     @Override
     public void blacklistToken(String token, long expirationMs) {
         if (token != null && expirationMs > 0) {
+            if (!guard.available()) {
+                log.warn("Redis is unavailable, so a signed-out token could not be revoked. It stays valid until it expires.");
+                return;
+            }
             try {
                 redisTemplate.opsForValue().set(
                         BLACKLIST_PREFIX + token,
@@ -28,21 +35,26 @@ public class TokenBlacklistServiceImpl implements TokenBlacklistService {
                         expirationMs,
                         TimeUnit.MILLISECONDS
                 );
+                guard.succeeded();
             } catch (Exception e) {
-                log.error("Failed to blacklist token in Redis: {}", e.getMessage());
+                log.warn("Redis is unavailable, so a signed-out token could not be revoked. It stays valid until it expires.");
+                guard.failed(e);
             }
         }
     }
 
     @Override
     public boolean isTokenBlacklisted(String token) {
-        if (token == null) {
+        if (token == null || !guard.available()) {
             return false;
         }
         try {
-            return Boolean.TRUE.equals(redisTemplate.hasKey(BLACKLIST_PREFIX + token));
+            boolean revoked = Boolean.TRUE.equals(redisTemplate.hasKey(BLACKLIST_PREFIX + token));
+            guard.succeeded();
+            return revoked;
         } catch (Exception e) {
-            log.warn("Redis connection failed while checking token blacklist. Falling back to allowed. Error: {}", e.getMessage());
+            log.debug("Token revocation check skipped, Redis unavailable: {}", e.getMessage());
+            guard.failed(e);
             return false;
         }
     }

@@ -307,7 +307,8 @@ cd frontend && npm run build
 | :--- | :--- |
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | PostgreSQL connection |
 | `FLYWAY_URL` | Direct (non-pooled) JDBC URL for migrations, needed with Neon's pooler |
-| `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`, `REDIS_SSL_ENABLED` | Redis; set SSL to `true` for Upstash |
+| `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`, `REDIS_SSL_ENABLED` | Redis; set SSL to `true` for Upstash. Or one `SPRING_DATA_REDIS_URL` |
+| `SLOW_LOG_MS` | Optional. Log calls slower than this many milliseconds (default 500) |
 | `JWT_SECRET` | Base64 signing key of 32+ bytes: `openssl rand -base64 48` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in |
 | `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `RESEND_FROM_NAME` | Email sending |
@@ -329,7 +330,7 @@ cd frontend && npm run build
 
 **Database on Neon.** Use the pooled host for `DB_HOST` and the direct endpoint for `FLYWAY_URL`. Migrations run on startup.
 
-**Redis on Upstash.** Copy the host, port and password, and set `REDIS_SSL_ENABLED=true`.
+**Redis on Upstash.** Copy the host, port and password, and set `REDIS_SSL_ENABLED=true`. Or set a single `SPRING_DATA_REDIS_URL` to the `rediss://default:<password>@<host>:6379` address Upstash shows; it takes the place of the four settings. Upstash deletes free databases that go unused for a while. The app keeps working without Redis (see SECURITY.md), and the log says `Redis is unreachable` once when that happens.
 
 **Email on Resend.** Verify a sending domain and set `RESEND_FROM_EMAIL` to an address on it. The default `onboarding@resend.dev` sender only delivers to the Resend account owner.
 
