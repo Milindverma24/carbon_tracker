@@ -143,7 +143,7 @@ public class JwtTokenProvider {
             }
             return true;
         } catch (ExpiredJwtException ex) {
-            log.warn("JWT token expired: {}", ex.getMessage());
+            log.debug("JWT token expired: {}", ex.getMessage());
         } catch (JwtException | IllegalArgumentException ex) {
             log.warn("Invalid JWT token: {}", ex.getMessage());
         }

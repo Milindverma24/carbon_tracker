@@ -10,102 +10,120 @@ const api = axios.create({
   timeout: 30000, // 30 second timeout to prevent hanging requests
 });
 
+const AUTH_ENDPOINTS = ['/api/auth/login', '/api/auth/refresh', '/api/auth/register', '/api/auth/demo', '/api/auth/logout'];
+const isAuthEndpoint = (url = '') => AUTH_ENDPOINTS.some((path) => url.includes(path));
+
+/** Seconds since the epoch at which a JWT expires, or null if it can't be read. */
+function expiryOf(token) {
+  try {
+    const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const { exp } = JSON.parse(atob(payload));
+    return typeof exp === 'number' ? exp : null;
+  } catch {
+    return null;
+  }
+}
+
+/** True if the access token has expired or will within 30 seconds. */
+function expiresSoon(token) {
+  const exp = expiryOf(token);
+  return exp !== null && exp * 1000 - Date.now() < 30_000;
+}
+
+// ── Token refresh ─────────────────────────────────────────────────────────────
+// One refresh at a time: every request that needs a new token waits for the same call.
+// The server rotates the refresh token on each use, so two parallel refreshes would race.
+let refreshPromise = null;
+
+/** Resolves to a usable access token. `rejected` is a token the server just refused, never to be reused. */
+function refreshSession(rejected = null) {
+  if (!refreshPromise) {
+    refreshPromise = doRefresh(rejected).finally(() => {
+      refreshPromise = null;
+    });
+  }
+  return refreshPromise;
+}
+
+async function doRefresh(rejected) {
+  // Another tab may have refreshed already: use its token rather than spending the refresh token again.
+  const current = localStorage.getItem('token');
+  if (current && current !== rejected && !expiresSoon(current)) return current;
+
+  const refreshToken = localStorage.getItem('refreshToken');
+  if (!refreshToken) throw new Error('No refresh token');
+  try {
+    const res = await axios.post(`${BASE_URL}/api/auth/refresh`, { refreshToken }, { timeout: 30000 });
+    if (!(res.status === 200 && res.data?.success)) throw new Error('Token refresh was refused');
+    const { accessToken, refreshToken: newRefreshToken } = res.data.data;
+    localStorage.setItem('token', accessToken);
+    if (newRefreshToken) localStorage.setItem('refreshToken', newRefreshToken);
+    return accessToken;
+  } catch (err) {
+    // Refused because another tab rotated the refresh token in the meantime: use the new session.
+    const latest = localStorage.getItem('token');
+    if (localStorage.getItem('refreshToken') !== refreshToken && latest && latest !== rejected && !expiresSoon(latest)) return latest;
+    throw err;
+  }
+}
+
+/** True when the server answered the refresh and said no (as opposed to a network problem). */
+const refreshWasRejected = (err) => !!err?.response || err?.message === 'No refresh token' || err?.message === 'Token refresh was refused';
+
 // ── Request Interceptor ───────────────────────────────────────────────────────
-// Attaches the JWT Bearer token to every outgoing request automatically.
-api.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem('token');
-    if (token) {
-      config.headers['Authorization'] = `Bearer ${token}`;
+// Attaches the access token. If it is about to expire, refreshes it first, so requests
+// don't go out with a stale token, fail with 401 and have to be sent again.
+api.interceptors.request.use(async (config) => {
+  let token = localStorage.getItem('token');
+  if (token && !isAuthEndpoint(config.url) && expiresSoon(token) && localStorage.getItem('refreshToken')) {
+    try {
+      token = await refreshSession();
+    } catch (err) {
+      if (refreshWasRejected(err)) {
+        clearSessionAndRedirect();
+        throw err;
+      }
+      // Network trouble: send the request anyway and let the 401 handling below deal with it.
     }
-    return config;
-  },
-  (error) => Promise.reject(error)
-);
+  }
+  if (token) {
+    config.headers['Authorization'] = `Bearer ${token}`;
+  }
+  return config;
+});
 
 // ── Response Interceptor ──────────────────────────────────────────────────────
-// Handles 401 Unauthorized responses by attempting a token refresh.
-// If refresh succeeds → retries the original request transparently.
-// If refresh fails or no refresh token exists → clears session and redirects to login.
-let isRefreshing = false;
-let failedQueue = [];
-
-const processQueue = (error, token = null) => {
-  failedQueue.forEach(prom => {
-    if (error) {
-      prom.reject(error);
-    } else {
-      prom.resolve(token);
-    }
-  });
-  failedQueue = [];
-};
-
+// A 401 means the access token was rejected (expired early, or the clock is off). Refresh once
+// and send the request again; if the refresh is refused, the session is over.
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
+    if (error.response?.status !== 401 || !originalRequest || originalRequest._retry || isAuthEndpoint(originalRequest.url)) {
+      return Promise.reject(error);
+    }
+    originalRequest._retry = true;
 
-    // Only attempt refresh on 401 errors, and not for auth endpoints themselves
-    const isAuthEndpoint = originalRequest.url?.includes('/api/auth/login')
-      || originalRequest.url?.includes('/api/auth/refresh')
-      || originalRequest.url?.includes('/api/auth/register')
-      || originalRequest.url?.includes('/api/auth/demo')
-      || originalRequest.url?.includes('/api/auth/logout');
-
-    if (error.response?.status === 401 && !originalRequest._retry && !isAuthEndpoint) {
-      const refreshToken = localStorage.getItem('refreshToken');
-
-      // No refresh token at all — immediately force logout
-      if (!refreshToken) {
-        clearSessionAndRedirect();
-        return Promise.reject(error);
-      }
-
-      // If already refreshing, queue this request
-      if (isRefreshing) {
-        return new Promise((resolve, reject) => {
-          failedQueue.push({ resolve, reject });
-        }).then(token => {
-          originalRequest.headers['Authorization'] = `Bearer ${token}`;
-          return api(originalRequest);
-        }).catch(err => Promise.reject(err));
-      }
-
-      originalRequest._retry = true;
-      isRefreshing = true;
-
-      try {
-        const res = await axios.post(`${BASE_URL}/api/auth/refresh`, {
-          refreshToken,
-        });
-
-        if (res.status === 200 && res.data?.success) {
-          const { accessToken, refreshToken: newRefreshToken } = res.data.data;
-          localStorage.setItem('token', accessToken);
-          if (newRefreshToken) {
-            localStorage.setItem('refreshToken', newRefreshToken);
-          }
-          api.defaults.headers.common['Authorization'] = `Bearer ${accessToken}`;
-          originalRequest.headers['Authorization'] = `Bearer ${accessToken}`;
-
-          processQueue(null, accessToken);
-          return api(originalRequest);
-        } else {
-          processQueue(new Error('Token refresh returned unsuccessful response'));
-          clearSessionAndRedirect();
-          return Promise.reject(error);
-        }
-      } catch (refreshError) {
-        processQueue(refreshError);
-        clearSessionAndRedirect();
-        return Promise.reject(refreshError);
-      } finally {
-        isRefreshing = false;
-      }
+    if (!localStorage.getItem('refreshToken')) {
+      clearSessionAndRedirect();
+      return Promise.reject(error);
     }
 
-    return Promise.reject(error);
+    // Sent with an old token that has been replaced since: just send it again with the new one.
+    const sentWith = String(originalRequest.headers?.Authorization || '').replace('Bearer ', '');
+    const current = localStorage.getItem('token');
+    let token = current && current !== sentWith ? current : null;
+
+    if (!token) {
+      try {
+        token = await refreshSession(sentWith);
+      } catch (refreshError) {
+        clearSessionAndRedirect();
+        return Promise.reject(refreshError);
+      }
+    }
+    originalRequest.headers['Authorization'] = `Bearer ${token}`;
+    return api(originalRequest);
   }
 );
 

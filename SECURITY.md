@@ -113,4 +113,4 @@ cd frontend && npm audit
 ## Known limitations
 
 - Sign-in tokens are kept in the browser's `localStorage`. The Content-Security-Policy is the main defence against a script reading them; moving the refresh token into an `HttpOnly` cookie would be stronger.
-- If Redis is down, signed-out tokens are accepted until they expire (at most 15 minutes for an access token), and rate limits fall back to per-server memory. This trades some protection for staying available. After a failed call the server skips Redis for 30 seconds, so an outage doesn't slow every request down, and it logs the outage and the recovery once each.
+- If Redis is down, signed-out tokens are accepted until they expire (at most 15 minutes for an access token), and rate limits fall back to per-server memory. This trades some protection for staying available. The server checks Redis at startup and, after a failed call, stops using it until a background check every 30 seconds reaches it again. An outage doesn't slow requests down, and the log records the outage and the recovery once each.
