@@ -63,7 +63,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
             String jwt = getJwtFromRequest(request);
 
-            if (StringUtils.hasText(jwt) && tokenProvider.validateToken(jwt)) {
+            if (StringUtils.hasText(jwt) && tokenProvider.validateToken(jwt, JwtTokenProvider.ACCESS)) {
                 if (tokenBlacklistService.isTokenBlacklisted(jwt)) {
                     log.warn("Blocked request using blacklisted JWT token");
                     filterChain.doFilter(request, response);

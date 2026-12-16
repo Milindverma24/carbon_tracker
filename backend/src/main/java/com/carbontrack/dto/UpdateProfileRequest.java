@@ -11,4 +11,7 @@ public class UpdateProfileRequest {
     private String username;
 
     private String profilePicture;
+
+    /** Optional: toggles reminder / digest / badge emails. */
+    private Boolean emailNotifications;
 }

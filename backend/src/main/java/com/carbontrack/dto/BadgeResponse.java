@@ -19,4 +19,12 @@ public class BadgeResponse {
     private Double threshold;
     private LocalDateTime awardedAt;
     private boolean awarded;
+
+    /** Icon key (flame, leaf, bus, target, trending-down, notebook, sprout, award). */
+    private String icon;
+    private Integer points;
+    /** BRONZE, SILVER or GOLD. */
+    private String tier;
+    /** The user's current value for this badge's trigger (e.g. 4 of a 7 day streak). */
+    private Double progress;
 }

@@ -28,4 +28,23 @@ public class Badge {
 
     @Column(nullable = false)
     private Double threshold;
+
+    /** Icon key understood by the frontend (e.g. flame, leaf, bus). */
+    @Column(nullable = false, length = 50)
+    @Builder.Default
+    private String icon = "award";
+
+    /** Eco points granted when the badge is earned. */
+    @Column(nullable = false)
+    @Builder.Default
+    private Integer points = 50;
+
+    /** BRONZE, SILVER or GOLD. */
+    @Column(nullable = false, length = 20)
+    @Builder.Default
+    private String tier = "BRONZE";
+
+    @Column(name = "sort_order", nullable = false)
+    @Builder.Default
+    private Integer sortOrder = 0;
 }

@@ -67,9 +67,10 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
 
         log.info("OAuth2 login success. Redirecting to: {}", targetUrl);
 
+        // Tokens go in the URL fragment (#...), which browsers never send to a server,
+        // so they can't end up in Vercel's request logs or in a Referer header.
         return UriComponentsBuilder.fromUriString(targetUrl)
-                .queryParam("token", accessToken)
-                .queryParam("refresh_token", refreshToken)
+                .fragment("token=" + accessToken + "&refresh_token=" + refreshToken)
                 .build().toUriString();
     }
 

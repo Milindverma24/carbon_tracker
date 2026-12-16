@@ -15,6 +15,11 @@ import java.util.Date;
 @Slf4j
 public class JwtTokenProvider {
 
+    /** Claim that says what a token may be used for, so a refresh token can't act as an access token. */
+    public static final String TYPE_CLAIM = "typ";
+    public static final String ACCESS = "access";
+    public static final String REFRESH = "refresh";
+
     private final SecretKey jwtSecretKey;
     private final long jwtExpirationInMs;
     private final long jwtRefreshExpirationInMs;
@@ -31,23 +36,23 @@ public class JwtTokenProvider {
 
     public String generateAccessToken(Authentication authentication) {
         UserPrincipal userPrincipal = (UserPrincipal) authentication.getPrincipal();
-        return generateTokenFromPrincipal(userPrincipal, jwtExpirationInMs);
+        return generateTokenFromPrincipal(userPrincipal, jwtExpirationInMs, ACCESS);
     }
 
     public String generateRefreshToken(Authentication authentication) {
         UserPrincipal userPrincipal = (UserPrincipal) authentication.getPrincipal();
-        return generateTokenFromPrincipal(userPrincipal, jwtRefreshExpirationInMs);
+        return generateTokenFromPrincipal(userPrincipal, jwtRefreshExpirationInMs, REFRESH);
     }
 
     public String generateAccessToken(UserPrincipal userPrincipal) {
-        return generateTokenFromPrincipal(userPrincipal, jwtExpirationInMs);
+        return generateTokenFromPrincipal(userPrincipal, jwtExpirationInMs, ACCESS);
     }
 
     public String generateRefreshToken(UserPrincipal userPrincipal) {
-        return generateTokenFromPrincipal(userPrincipal, jwtRefreshExpirationInMs);
+        return generateTokenFromPrincipal(userPrincipal, jwtRefreshExpirationInMs, REFRESH);
     }
 
-    public String generateTokenFromPrincipal(UserPrincipal userPrincipal, long expirationMs) {
+    public String generateTokenFromPrincipal(UserPrincipal userPrincipal, long expirationMs, String type) {
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + expirationMs);
 
@@ -59,10 +64,14 @@ public class JwtTokenProvider {
                         .map(org.springframework.security.core.GrantedAuthority::getAuthority)
                         .findFirst().orElse("ROLE_USER"))
                 .add("orgId", userPrincipal.getOrganizationId())
+                .add(TYPE_CLAIM, type)
                 .build();
 
         return Jwts.builder()
                 .claims(claims)
+                // Unique ID: two tokens issued in the same second must never be identical,
+                // otherwise signing out and straight back in returns an already-revoked token.
+                .id(java.util.UUID.randomUUID().toString())
                 .issuedAt(now)
                 .expiration(expiryDate)
                 .signWith(jwtSecretKey)
@@ -124,9 +133,14 @@ public class JwtTokenProvider {
         }
     }
 
-    public boolean validateToken(String authToken) {
+    /** True only for a valid, unexpired token of the given type ("access" or "refresh"). */
+    public boolean validateToken(String authToken, String expectedType) {
         try {
-            Jwts.parser().verifyWith(jwtSecretKey).build().parseSignedClaims(authToken);
+            Claims claims = Jwts.parser().verifyWith(jwtSecretKey).build().parseSignedClaims(authToken).getPayload();
+            if (!expectedType.equals(claims.get(TYPE_CLAIM, String.class))) {
+                log.warn("Rejected a JWT used as {} that is not a {} token", expectedType, expectedType);
+                return false;
+            }
             return true;
         } catch (ExpiredJwtException ex) {
             log.warn("JWT token expired: {}", ex.getMessage());

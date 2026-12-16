@@ -11,8 +11,13 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class LeaderboardResponse {
     private Long userId;
+    /** Masked for everyone except the current user. */
     private String username;
-    private Double totalCo2e;
     private int rank;
+    private int points;
+    private String levelName;
+    private double carbonAvoidedKg;
+    private int activeDays;
     private int badgesCount;
+    private boolean currentUser;
 }

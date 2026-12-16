@@ -38,6 +38,9 @@ public class AuthControllerTest {
     @MockBean
     private AuthService authService;
 
+    @MockBean
+    private com.carbontrack.security.RateLimiter rateLimiter;
+
     // Security Mocks required to initialize WebSecurityConfigurerAdapter/SecurityFilterChain
     @MockBean
     private JwtAuthenticationFilter jwtAuthenticationFilter;
@@ -56,6 +59,15 @@ public class AuthControllerTest {
 
     @MockBean
     private JwtTokenProvider jwtTokenProvider;
+
+    @MockBean
+    private JsonAccessDeniedHandler jsonAccessDeniedHandler;
+
+    @MockBean
+    private OAuth2AuthenticationFailureHandler oAuth2AuthenticationFailureHandler;
+
+    @MockBean
+    private HttpCookieOAuth2AuthorizationRequestRepository httpCookieOAuth2AuthorizationRequestRepository;
 
     @BeforeEach
     void setUp() throws Exception {

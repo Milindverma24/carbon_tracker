@@ -101,6 +101,7 @@ public class SecurityConfig {
                                 "/oauth2/**",
                                 "/login/oauth2/code/**"
                         ).permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/emission-factors").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/organization/**").hasAnyRole("ORGANIZATION_ADMIN", "ADMIN")
                         .anyRequest().authenticated()
@@ -127,12 +128,17 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
 
-        List<String> allowedOrigins = Arrays.asList(
-                frontendUrl,
+        // FRONTEND_URL may hold several comma-separated origins (e.g. production + preview domains)
+        List<String> allowedOrigins = new java.util.ArrayList<>(List.of(
                 "http://localhost:5173",
                 "http://127.0.0.1:5173",
                 "https://carbon-tracker-nine-mu.vercel.app"
-        );
+        ));
+        Arrays.stream(frontendUrl.split(","))
+                .map(String::trim)
+                .map(origin -> origin.endsWith("/") ? origin.substring(0, origin.length() - 1) : origin)
+                .filter(origin -> !origin.isEmpty() && !allowedOrigins.contains(origin))
+                .forEach(allowedOrigins::add);
 
         configuration.setAllowedOrigins(allowedOrigins);
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));

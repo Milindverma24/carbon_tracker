@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -39,7 +40,13 @@ public class AnalyticsController {
     @Operation(summary = "Get aggregate 30-day carbon emissions for a specific organization")
     @PreAuthorize("hasAnyRole('ORGANIZATION_ADMIN', 'ADMIN')")
     public ResponseEntity<ApiResponse<Double>> getOrgAnalytics(
+            @AuthenticationPrincipal UserPrincipal currentUser,
             @PathVariable Long orgId) {
+        boolean isAdmin = currentUser.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        if (!isAdmin && !orgId.equals(currentUser.getOrganizationId())) {
+            throw new AccessDeniedException("You can only view your own organization");
+        }
         Double response = analyticsService.getOrganizationAnalytics(orgId);
         return ResponseEntity.ok(ApiResponse.success("Organization analytics retrieved successfully", response));
     }

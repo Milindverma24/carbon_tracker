@@ -62,6 +62,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
+    @Transactional(readOnly = true) // keeps the session open so the user's organization can load
     public AuthResponse login(AuthRequest authRequest) {
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(
@@ -177,7 +178,9 @@ public class AuthServiceImpl implements AuthService {
     public TokenRefreshResponse refreshToken(TokenRefreshRequest tokenRefreshRequest) {
         String requestRefreshToken = tokenRefreshRequest.getRefreshToken();
 
-        if (tokenProvider.validateToken(requestRefreshToken)) {
+        if (requestRefreshToken != null
+                && tokenProvider.validateToken(requestRefreshToken, JwtTokenProvider.REFRESH)
+                && !tokenBlacklistService.isTokenBlacklisted(requestRefreshToken)) {
             String username = tokenProvider.getUsernameFromJWT(requestRefreshToken);
             userRepository.findByUsername(username)
                     .orElseThrow(() -> new TokenRefreshException(requestRefreshToken, "User not found associated with this token"));
@@ -223,11 +226,11 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public void forgotPassword(ForgotPasswordRequest request) {
-        User user = userRepository.findByEmail(request.getEmail())
-                .orElseThrow(() -> new ResourceNotFoundException("User", "email", request.getEmail()));
-
-        if (user.getProvider() != AuthProvider.LOCAL) {
-            throw new BadRequestException("Social accounts cannot request a password reset.");
+        // Respond identically whether or not the email exists, so this endpoint can't be used
+        // to discover which addresses have accounts.
+        User user = userRepository.findByEmail(request.getEmail().trim()).orElse(null);
+        if (user == null || user.getProvider() != AuthProvider.LOCAL) {
+            return;
         }
 
         // Delete any existing tokens for this user
@@ -249,7 +252,7 @@ public class AuthServiceImpl implements AuthService {
     @Transactional
     public void resetPassword(ResetPasswordRequest request) {
         PasswordResetToken resetToken = passwordResetTokenRepository.findByToken(request.getToken())
-                .orElseThrow(() -> new ResourceNotFoundException("PasswordResetToken", "token", request.getToken()));
+                .orElseThrow(() -> new BadRequestException("This reset link is invalid or has already been used. Request a new one."));
 
         if (resetToken.getExpiryDate().isBefore(java.time.LocalDateTime.now())) {
             passwordResetTokenRepository.delete(resetToken);

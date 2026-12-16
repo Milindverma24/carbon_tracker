@@ -24,7 +24,7 @@ public class RedisConfig implements CachingConfigurer {
         return RedisCacheManager.builder(connectionFactory)
                 .cacheDefaults(config)
                 .withCacheConfiguration("dashboard", config.entryTtl(Duration.ofMinutes(30)))
-                .withCacheConfiguration("analytics", config.entryTtl(Duration.ofHours(1)))
+                .withCacheConfiguration("analytics", config.entryTtl(Duration.ofMinutes(10)))
                 .withCacheConfiguration("leaderboard", config.entryTtl(Duration.ofMinutes(15)))
                 .build();
     }

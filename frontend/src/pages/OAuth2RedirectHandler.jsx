@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { PageLoader } from '../components/ui';
 
 const OAuth2RedirectHandler = () => {
   const { handleOAuth2LoginSuccess } = useAuth();
@@ -10,29 +11,25 @@ const OAuth2RedirectHandler = () => {
 
   useEffect(() => {
     if (hasRun.current) return;
-
-    const params = new URLSearchParams(location.search);
+    hasRun.current = true;
+    // Tokens arrive in the URL fragment (#token=...), which is never sent to a server.
+    // The query string is still read so links from an older backend keep working.
+    const params = new URLSearchParams(location.hash.replace(/^#/, '') || location.search);
     const token = params.get('token');
     const refreshToken = params.get('refresh_token');
 
     if (token && refreshToken) {
-      hasRun.current = true;
-      const processLogin = async () => {
-        await handleOAuth2LoginSuccess(token, refreshToken);
-        navigate('/dashboard', { replace: true });
-      };
-      processLogin();
+      // Remove tokens from the address bar and history right away
+      window.history.replaceState(null, '', '/oauth2/redirect');
+      handleOAuth2LoginSuccess(token, refreshToken).then(() => navigate('/dashboard', { replace: true }));
     } else {
-      navigate('/login', { replace: true });
+      navigate('/login?error=oauth', { replace: true });
     }
   }, [location, handleOAuth2LoginSuccess, navigate]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-dark-950">
-      <div className="flex flex-col items-center space-y-4">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-500"></div>
-        <p className="text-slate-600 dark:text-slate-400 font-medium">Completing Google Login...</p>
-      </div>
+    <div className="min-h-screen bg-mist">
+      <PageLoader label="Signing you in with Google" />
     </div>
   );
 };

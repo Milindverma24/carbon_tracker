@@ -116,6 +116,14 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.error("HTTP method '" + ex.getMethod() + "' is not supported for this endpoint."));
     }
 
+    // ── 429 Too Many Requests ─────────────────────────────────────────────────
+    @ExceptionHandler(TooManyRequestsException.class)
+    public ResponseEntity<ApiResponse<Void>> handleTooManyRequests(TooManyRequestsException ex) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header("Retry-After", String.valueOf(Math.max(1, ex.getRetryAfterSeconds())))
+                .body(ApiResponse.error(ex.getMessage()));
+    }
+
     // ── 401 Unauthorized ──────────────────────────────────────────────────────
     @ExceptionHandler(TokenRefreshException.class)
     public ResponseEntity<ApiResponse<Void>> handleTokenRefresh(TokenRefreshException ex) {

@@ -117,7 +117,20 @@ public class UserServiceImpl implements UserService {
             user.setUsername(request.getUsername());
         }
 
-        if (request.getProfilePicture() != null && !request.getProfilePicture().isBlank()) {
+        if (request.getEmailNotifications() != null) {
+            user.setEmailNotifications(request.getEmailNotifications());
+        }
+
+        // Only upload when the picture actually changed (the client re-sends the current URL on every save)
+        if (request.getProfilePicture() != null && !request.getProfilePicture().isBlank()
+                && request.getProfilePicture().startsWith("data:image/")
+                && !request.getProfilePicture().equals(user.getProfilePicture())) {
+            if (!request.getProfilePicture().matches("^data:image/(png|jpe?g|webp);base64,[A-Za-z0-9+/=\\s]+$")) {
+                throw new BadRequestException("Upload a PNG, JPEG or WebP image.");
+            }
+            if (request.getProfilePicture().length() > 3_000_000) {
+                throw new BadRequestException("Profile picture is too large. Please use an image under 2 MB.");
+            }
             user.setProfilePicture("uploading");
             eventPublisher.publishEvent(new PhotoUploadedEvent(this, userId, request.getProfilePicture()));
         }

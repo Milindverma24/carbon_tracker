@@ -78,7 +78,9 @@ spring:
 # ── Resend Email Configuration ──────
 resend:
   api-key: ${RESEND_API_KEY:}
+  # Must be an address on a domain verified in Resend; onboarding@resend.dev only delivers to your own inbox
   from-email: ${RESEND_FROM_EMAIL:onboarding@resend.dev}
+  from-name: ${RESEND_FROM_NAME:CarbonMitra}
 
 # ── JWT Configuration ────────────────
 app:
@@ -89,6 +91,12 @@ app:
     refresh-expiration-ms: 604800000 # 7 days
   oauth2:
     authorized-redirect-uris: ${FRONTEND_URL:http://localhost:5173}/oauth2/redirect
+  rewards:
+    # Reference daily footprint used to measure goal savings (only on days the user logs)
+    daily-baseline-kg: ${DAILY_BASELINE_KG:15.0}
+  scheduling:
+    # Time zone for reminder / digest / goal-evaluation jobs
+    zone: ${APP_TIMEZONE:Asia/Kolkata}
 
 # ── Server ───────────────────────────
 server:
@@ -108,26 +116,29 @@ server:
 springdoc:
   api-docs:
     path: /v3/api-docs
+    # Set API_DOCS_ENABLED=false in production to hide the API reference
+    enabled: ${API_DOCS_ENABLED:true}
   swagger-ui:
     path: /swagger-ui.html
+    enabled: ${API_DOCS_ENABLED:true}
     operations-sorter: method
     tags-sorter: alpha
 
 # ── Cohere AI ────────────────────────
 cohere:
-  api-key: ${COHERE_API_KEY}
+  api-key: ${COHERE_API_KEY:}
+  model: ${COHERE_MODEL:command-a-03-2025}
 
 # ── Actuator Health & Metrics Endpoint ─────────
 management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics,prometheus
+        # Only health and info are public. Metrics reveal internals, so they are not exposed.
+        include: health,info
   endpoint:
     health:
       show-details: when-authorized
-    prometheus:
-      enabled: true
   metrics:
     tags:
       application: ${spring.application.name}

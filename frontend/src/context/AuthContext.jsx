@@ -41,11 +41,11 @@ export const AuthProvider = ({ children }) => {
         localStorage.setItem('refreshToken', data.refreshToken);
         localStorage.setItem('user', JSON.stringify(userProfile));
         setUser(userProfile);
-        toast.success('Welcome back, ' + userProfile.username + '!');
+        
         return true;
       }
     } catch (error) {
-      const msg = extractErrorMessage(error, 'Login failed. Please check your credentials.');
+      const msg = extractErrorMessage(error, 'That username or password is incorrect.');
       toast.error(msg);
     }
     return false;
@@ -75,11 +75,11 @@ export const AuthProvider = ({ children }) => {
         localStorage.setItem('refreshToken', data.refreshToken);
         localStorage.setItem('user', JSON.stringify(userProfile));
         setUser(userProfile);
-        toast.success('Registration successful! Welcome to CarbonMitra.');
+        toast.success('Your account is ready.');
         return true;
       }
     } catch (error) {
-      const msg = extractErrorMessage(error, 'Registration failed. Please check your details.');
+      const msg = extractErrorMessage(error, 'We couldn\'t create your account. Check the details and try again.');
       toast.error(msg);
     }
     return false;
@@ -107,7 +107,7 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('user');
     sessionStorage.clear();
     setUser(null);
-    toast.success('Logged out successfully.');
+    
   }, []);
 
   const fetchUserProfile = useCallback(async () => {
@@ -117,10 +117,10 @@ export const AuthProvider = ({ children }) => {
         const data = response.data.data;
         localStorage.setItem('user', JSON.stringify(data));
         setUser(data);
-        toast.success('Successfully logged in via Google!');
+        
       }
     } catch (error) {
-      toast.error('Failed to retrieve user profile. Please log in again.');
+      toast.error("We couldn't finish signing you in with Google. Please try again.");
       // Clear tokens and force re-login if profile fetch fails
       localStorage.removeItem('token');
       localStorage.removeItem('refreshToken');
@@ -138,10 +138,10 @@ export const AuthProvider = ({ children }) => {
     await fetchUserProfile();
   }, [fetchUserProfile]);
 
-  const updateUserState = (updatedUser) => {
+  const updateUserState = useCallback((updatedUser) => {
     localStorage.setItem('user', JSON.stringify(updatedUser));
     setUser(updatedUser);
-  };
+  }, []);
 
   return (
     <AuthContext.Provider value={{ user, loading, login, register, logout, handleOAuth2LoginSuccess, updateUserState }}>
@@ -156,7 +156,7 @@ export const AuthProvider = ({ children }) => {
  */
 function extractErrorMessage(error, fallback) {
   if (!error.response) {
-    return 'Cannot connect to the server. Please check your internet connection.';
+    return "Can't reach the server. Check your connection and try again.";
   }
   const data = error.response?.data;
   if (!data) return fallback;

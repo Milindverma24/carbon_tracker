@@ -2,6 +2,8 @@ package com.carbontrack.controller;
 
 import com.carbontrack.dto.*;
 import com.carbontrack.service.AuthService;
+import com.carbontrack.security.RateLimiter;
+import java.time.Duration;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -16,28 +18,38 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
     private final AuthService authService;
+    private final RateLimiter rateLimiter;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, RateLimiter rateLimiter) {
         this.authService = authService;
+        this.rateLimiter = rateLimiter;
     }
 
     @PostMapping("/login")
     @Operation(summary = "Authenticate user and return JWT tokens")
-    public ResponseEntity<ApiResponse<AuthResponse>> authenticateUser(@Valid @RequestBody AuthRequest authRequest) {
+    public ResponseEntity<ApiResponse<AuthResponse>> authenticateUser(@Valid @RequestBody AuthRequest authRequest,
+                                                                      HttpServletRequest request) {
+        // Per IP and per account, so rotating IPs doesn't allow unlimited guesses at one password
+        rateLimiter.check("login-ip", request.getRemoteAddr(), 20, Duration.ofMinutes(5));
+        rateLimiter.check("login-account", authRequest.getUsernameOrEmail(), 10, Duration.ofMinutes(15));
         AuthResponse response = authService.login(authRequest);
         return ResponseEntity.ok(ApiResponse.success("Login successful", response));
     }
 
     @PostMapping("/register")
     @Operation(summary = "Register a new local user")
-    public ResponseEntity<ApiResponse<AuthResponse>> registerUser(@Valid @RequestBody RegisterRequest registerRequest) {
+    public ResponseEntity<ApiResponse<AuthResponse>> registerUser(@Valid @RequestBody RegisterRequest registerRequest,
+                                                                  HttpServletRequest request) {
+        rateLimiter.check("register-ip", request.getRemoteAddr(), 10, Duration.ofHours(1));
         AuthResponse response = authService.register(registerRequest);
         return ResponseEntity.ok(ApiResponse.success("User registered successfully", response));
     }
 
     @PostMapping("/refresh")
     @Operation(summary = "Refresh expired JWT access token using a valid refresh token")
-    public ResponseEntity<ApiResponse<TokenRefreshResponse>> refreshAccessToken(@Valid @RequestBody TokenRefreshRequest refreshRequest) {
+    public ResponseEntity<ApiResponse<TokenRefreshResponse>> refreshAccessToken(@Valid @RequestBody TokenRefreshRequest refreshRequest,
+                                                                                HttpServletRequest request) {
+        rateLimiter.check("refresh-ip", request.getRemoteAddr(), 60, Duration.ofMinutes(5));
         TokenRefreshResponse response = authService.refreshToken(refreshRequest);
         return ResponseEntity.ok(ApiResponse.success("Token refreshed successfully", response));
     }
@@ -74,14 +86,20 @@ public class AuthController {
 
     @PostMapping("/forgot-password")
     @Operation(summary = "Request a password reset link")
-    public ResponseEntity<ApiResponse<Void>> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+    public ResponseEntity<ApiResponse<Void>> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request,
+                                                            HttpServletRequest httpRequest) {
+        // Stops the endpoint being used to flood someone's inbox (and to burn the email quota)
+        rateLimiter.check("forgot-ip", httpRequest.getRemoteAddr(), 10, Duration.ofHours(1));
+        rateLimiter.check("forgot-email", request.getEmail(), 3, Duration.ofHours(1));
         authService.forgotPassword(request);
         return ResponseEntity.ok(ApiResponse.success("If the email is registered, a password reset link has been sent.", null));
     }
 
     @PostMapping("/reset-password")
     @Operation(summary = "Reset password using the reset token")
-    public ResponseEntity<ApiResponse<Void>> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+    public ResponseEntity<ApiResponse<Void>> resetPassword(@Valid @RequestBody ResetPasswordRequest request,
+                                                           HttpServletRequest httpRequest) {
+        rateLimiter.check("reset-ip", httpRequest.getRemoteAddr(), 10, Duration.ofMinutes(15));
         authService.resetPassword(request);
         return ResponseEntity.ok(ApiResponse.success("Password reset successfully. You can now log in.", null));
     }

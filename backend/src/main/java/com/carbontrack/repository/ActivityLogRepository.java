@@ -52,4 +52,36 @@ public interface ActivityLogRepository extends JpaRepository<ActivityLog, Long> 
            "JOIN al.user u " +
            "WHERE u.organization.id = :orgId AND al.logDate >= :startDate")
     Double sumOrganizationCo2eFromDate(@Param("orgId") Long orgId, @Param("startDate") LocalDateTime startDate);
+
+    // ── Reward engine queries ──────────────────────────────────────────────
+
+    /** Rows of [activityType, SUM(quantity), COUNT(*)] for one user inside a time window. */
+    @Query("SELECT al.activityType, COALESCE(SUM(al.quantity), 0.0), COUNT(al) FROM ActivityLog al " +
+           "WHERE al.user.id = :userId AND al.logDate BETWEEN :startDate AND :endDate " +
+           "GROUP BY al.activityType")
+    List<Object[]> sumQuantityByActivityType(@Param("userId") Long userId,
+                                             @Param("startDate") LocalDateTime startDate,
+                                             @Param("endDate") LocalDateTime endDate);
+
+    /** Rows of [userId, activityType, SUM(quantity), COUNT(*)] for every enabled user inside a window. */
+    @Query("SELECT al.user.id, al.activityType, COALESCE(SUM(al.quantity), 0.0), COUNT(al) FROM ActivityLog al " +
+           "WHERE al.user.enabled = true AND al.logDate BETWEEN :startDate AND :endDate " +
+           "GROUP BY al.user.id, al.activityType")
+    List<Object[]> sumQuantityByUserAndActivityType(@Param("startDate") LocalDateTime startDate,
+                                                   @Param("endDate") LocalDateTime endDate);
+
+    /** Rows of [userId, logDate] for every enabled user inside a window (deduplicated per day in Java). */
+    @Query("SELECT al.user.id, al.logDate FROM ActivityLog al " +
+           "WHERE al.user.enabled = true AND al.logDate BETWEEN :startDate AND :endDate")
+    List<Object[]> findUserLogTimestamps(@Param("startDate") LocalDateTime startDate,
+                                         @Param("endDate") LocalDateTime endDate);
+
+    @Query("SELECT al.logDate FROM ActivityLog al WHERE al.user.id = :userId AND al.logDate BETWEEN :startDate AND :endDate")
+    List<LocalDateTime> findLogTimestamps(@Param("userId") Long userId,
+                                          @Param("startDate") LocalDateTime startDate,
+                                          @Param("endDate") LocalDateTime endDate);
+
+    @Query("SELECT DISTINCT al.user.id FROM ActivityLog al WHERE al.logDate BETWEEN :startDate AND :endDate")
+    List<Long> findDistinctUserIdsWithLogsBetween(@Param("startDate") LocalDateTime startDate,
+                                                  @Param("endDate") LocalDateTime endDate);
 }

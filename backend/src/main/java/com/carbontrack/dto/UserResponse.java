@@ -19,4 +19,5 @@ public class UserResponse {
     private Long organizationId;
     private String organizationName;
     private String profilePicture;
+    private boolean emailNotifications;
 }

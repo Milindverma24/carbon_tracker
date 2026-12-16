@@ -30,7 +30,11 @@ import java.util.stream.Collectors;
 @Service
 public class GoalServiceImpl implements GoalService {
 
-    private static final double DAILY_BASELINE_CO2E = 15.0; // In kg CO2e per day
+    /**
+     * Reference daily footprint (kg CO2e) a user is compared against. Savings are only counted
+     * for days the user actually logged, so skipping logging never "saves" carbon.
+     */
+    private final double dailyBaselineCo2e;
 
     private final GoalRepository goalRepository;
     private final UserRepository userRepository;
@@ -40,7 +44,9 @@ public class GoalServiceImpl implements GoalService {
     public GoalServiceImpl(GoalRepository goalRepository,
                            UserRepository userRepository,
                            ActivityLogRepository activityLogRepository,
-                           org.springframework.context.ApplicationEventPublisher eventPublisher) {
+                           org.springframework.context.ApplicationEventPublisher eventPublisher,
+                           @org.springframework.beans.factory.annotation.Value("${app.rewards.daily-baseline-kg:15.0}") double dailyBaselineCo2e) {
+        this.dailyBaselineCo2e = dailyBaselineCo2e;
         this.goalRepository = goalRepository;
         this.userRepository = userRepository;
         this.activityLogRepository = activityLogRepository;
@@ -57,6 +63,18 @@ public class GoalServiceImpl implements GoalService {
         List<Goal> activeGoals = goalRepository.findByUserIdAndStatus(currentUser.getId(), GoalStatus.ACTIVE);
         if (activeGoals.size() >= 3) {
             throw new BadRequestException("You can have a maximum of 3 active goals at the same time.");
+        }
+
+        // Goals look forward: a past start date would count old entries and complete instantly
+        LocalDate today = LocalDate.now();
+        if (request.getStartDate().isBefore(today)) {
+            throw new BadRequestException("Goals can't start in the past. Choose today or a later date.");
+        }
+        if (request.getStartDate().isAfter(today.plusDays(30))) {
+            throw new BadRequestException("Goals can start at most 30 days from today.");
+        }
+        if (request.getPeriodDays() > 365) {
+            throw new BadRequestException("Goals can last up to 365 days.");
         }
 
         Goal goal = Goal.builder()
@@ -122,25 +140,18 @@ public class GoalServiceImpl implements GoalService {
         }
 
         LocalDate now = LocalDate.now();
-        long daysElapsed = ChronoUnit.DAYS.between(goal.getStartDate(), now) + 1;
-        daysElapsed = Math.max(1, Math.min(goal.getPeriodDays(), daysElapsed));
-
-        LocalDateTime startDateTime = goal.getStartDate().atStartOfDay();
-        LocalDateTime endDateTime = goal.getStartDate().plusDays(goal.getPeriodDays()).atTime(LocalTime.MAX);
-        LocalDateTime currentLimit = now.atTime(LocalTime.MAX);
-        if (currentLimit.isAfter(endDateTime)) {
-            currentLimit = endDateTime;
+        Savings savings = computeSavings(goal, now);
+        double percentComplete = Math.min(100.0, (savings.carbonSaved() / goal.getTargetReduction()) * 100.0);
+        if (goal.getStatus() == GoalStatus.COMPLETED) {
+            percentComplete = 100.0;
         }
-
-        Double actualEmissions = activityLogRepository.sumCo2eByUserIdAndDateRange(goal.getUser().getId(), startDateTime, currentLimit);
-        if (actualEmissions == null) {
-            actualEmissions = 0.0;
+        long daysRemaining = Math.max(0, ChronoUnit.DAYS.between(now, lastDay(goal)) + 1);
+        if (now.isBefore(goal.getStartDate())) {
+            daysRemaining = goal.getPeriodDays();
         }
-
-        double baselineEmissions = DAILY_BASELINE_CO2E * daysElapsed;
-        double carbonSaved = Math.max(0.0, baselineEmissions - actualEmissions);
-        double percentComplete = Math.min(100.0, (carbonSaved / goal.getTargetReduction()) * 100.0);
-        long daysRemaining = Math.max(0, goal.getPeriodDays() - ChronoUnit.DAYS.between(goal.getStartDate(), now));
+        double baselineEmissions = savings.baseline();
+        Double actualEmissions = savings.actual();
+        double carbonSaved = savings.carbonSaved();
 
         return GoalProgressResponse.builder()
                 .goalId(goal.getId())
@@ -151,7 +162,7 @@ public class GoalServiceImpl implements GoalService {
                 .baselineEmissions(baselineEmissions)
                 .actualEmissions(actualEmissions)
                 .carbonSaved(carbonSaved)
-                .percentComplete(percentComplete)
+                .percentComplete(Math.round(percentComplete * 10.0) / 10.0)
                 .daysRemaining(daysRemaining)
                 .build();
     }
@@ -165,7 +176,7 @@ public class GoalServiceImpl implements GoalService {
                 .orElseThrow(() -> new ResourceNotFoundException("Goal", "id", goalId));
 
         long daysElapsed = ChronoUnit.DAYS.between(progress.getStartDate(), now) + 1;
-        daysElapsed = Math.max(1, daysElapsed);
+        daysElapsed = Math.max(1, Math.min(goal.getPeriodDays(), daysElapsed));
 
         double currentDailySavingRate = progress.getCarbonSaved() / daysElapsed;
         double carbonRemaining = Math.max(0.0, progress.getTargetReduction() - progress.getCarbonSaved());
@@ -207,27 +218,47 @@ public class GoalServiceImpl implements GoalService {
         LocalDate now = LocalDate.now();
 
         for (Goal goal : activeGoals) {
-            LocalDate endDate = goal.getStartDate().plusDays(goal.getPeriodDays());
-            if (now.isAfter(endDate) || now.isEqual(endDate)) {
-                // Period has ended, evaluate goal completion
-                LocalDateTime startDateTime = goal.getStartDate().atStartOfDay();
-                LocalDateTime endDateTime = endDate.atTime(LocalTime.MAX);
-
-                Double actualEmissions = activityLogRepository.sumCo2eByUserIdAndDateRange(goal.getUser().getId(), startDateTime, endDateTime);
-                if (actualEmissions == null) {
-                    actualEmissions = 0.0;
-                }
-
-                double baselineEmissions = DAILY_BASELINE_CO2E * goal.getPeriodDays();
-                double carbonSaved = Math.max(0.0, baselineEmissions - actualEmissions);
-
-                if (carbonSaved >= goal.getTargetReduction()) {
-                    goal.setStatus(GoalStatus.COMPLETED);
-                } else {
-                    goal.setStatus(GoalStatus.FAILED);
-                }
+            Savings savings = computeSavings(goal, now);
+            if (savings.carbonSaved() >= goal.getTargetReduction()) {
+                // Target reached – complete early, no need to wait for the period to end
+                goal.setStatus(GoalStatus.COMPLETED);
+                goalRepository.save(goal);
+            } else if (now.isAfter(lastDay(goal))) {
+                goal.setStatus(GoalStatus.FAILED);
                 goalRepository.save(goal);
             }
         }
+    }
+
+    /** The final calendar day included in the goal (start day counts as day 1). */
+    private static LocalDate lastDay(Goal goal) {
+        return goal.getStartDate().plusDays(goal.getPeriodDays() - 1L);
+    }
+
+    private record Savings(double baseline, double actual, double carbonSaved, int loggedDays) {
+    }
+
+    /** Savings from the goal start up to today (or the goal end, whichever is first). */
+    private Savings computeSavings(Goal goal, LocalDate today) {
+        LocalDate end = today.isAfter(lastDay(goal)) ? lastDay(goal) : today;
+        if (end.isBefore(goal.getStartDate())) {
+            return new Savings(0.0, 0.0, 0.0, 0);
+        }
+        LocalDateTime start = goal.getStartDate().atStartOfDay();
+        LocalDateTime endTime = end.atTime(LocalTime.MAX);
+        Long userId = goal.getUser().getId();
+
+        Double actual = activityLogRepository.sumCo2eByUserIdAndDateRange(userId, start, endTime);
+        actual = actual != null ? actual : 0.0;
+        int loggedDays = com.carbontrack.service.rewards.RewardStatsService
+                .distinctDays(activityLogRepository.findLogTimestamps(userId, start, endTime)).size();
+
+        double baseline = dailyBaselineCo2e * loggedDays;
+        double saved = Math.max(0.0, baseline - actual);
+        return new Savings(round2(baseline), round2(actual), round2(saved), loggedDays);
+    }
+
+    private static double round2(double value) {
+        return Math.round(value * 100.0) / 100.0;
     }
 }

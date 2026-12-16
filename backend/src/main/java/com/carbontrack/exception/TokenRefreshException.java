@@ -5,7 +5,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 
 @ResponseStatus(HttpStatus.UNAUTHORIZED)
 public class TokenRefreshException extends RuntimeException {
+    /** The token is accepted for call-site compatibility but never put in the message, so it can't leak into logs. */
     public TokenRefreshException(String token, String message) {
-        super(String.format("Failed for [%s]: %s", token, message));
+        super(message);
     }
 }

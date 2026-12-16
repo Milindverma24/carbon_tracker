@@ -1,204 +1,242 @@
-import React, { useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
-import { 
-  LayoutDashboard, 
-  Activity, 
-  Target, 
-  Trophy, 
-  BarChart3, 
-  User, 
-  Award, 
-  Map, 
-  Building2, 
-  Lock, 
-  Menu, 
-  X, 
-  LogOut 
+import React, { Suspense, useEffect, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import {
+  LayoutDashboard,
+  PenLine,
+  Route as RouteIcon,
+  Target,
+  Medal,
+  BarChart3,
+  Trophy,
+  FileBadge,
+  Building2,
+  ShieldCheck,
+  LogOut,
+  Menu,
+  X,
+  Flame,
 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { RewardsProvider, useRewards } from '../context/RewardsContext';
+import { Avatar, ConfirmDialog, PageLoader } from './ui';
+import { formatPoints } from '../lib/format';
+import { LevelArt } from './Media';
 import AIChatbot from './AIChatbot';
 
-const Layout = ({ children }) => {
-  const { user, logout } = useAuth();
+export const LOGO_URL = 'https://res.cloudinary.com/dngurjsdw/image/upload/v1783233674/carbon_tracker_ojorhq.png';
+
+export function Wordmark({ light = false, className = '' }) {
+  return (
+    <span className={`flex items-center gap-2.5 ${className}`}>
+      <img src={LOGO_URL} alt="" className="h-7 w-7 object-contain" />
+      <span className={`font-display text-[19px] font-semibold tracking-tight ${light ? 'text-white' : 'text-ink'}`}>
+        CarbonMitra
+      </span>
+    </span>
+  );
+}
+
+function navGroups(role) {
+  const groups = [
+    {
+      items: [
+        { to: '/dashboard', label: 'Overview', icon: LayoutDashboard },
+        { to: '/log-activity', label: 'Log activity', icon: PenLine },
+        { to: '/route-planner', label: 'Route planner', icon: RouteIcon },
+      ],
+    },
+    {
+      label: 'Progress',
+      items: [
+        { to: '/goals', label: 'Goals', icon: Target },
+        { to: '/rewards', label: 'Rewards', icon: Medal },
+        { to: '/analytics', label: 'Analytics', icon: BarChart3 },
+      ],
+    },
+    {
+      label: 'Community',
+      items: [
+        { to: '/leaderboard', label: 'Leaderboard', icon: Trophy },
+        { to: '/certificate', label: 'Certificate', icon: FileBadge },
+      ],
+    },
+  ];
+  const manage = [];
+  if (role === 'ROLE_ORGANIZATION_ADMIN' || role === 'ROLE_ADMIN') {
+    manage.push({ to: '/organization-dashboard', label: 'Organization', icon: Building2 });
+  }
+  if (role === 'ROLE_ADMIN') {
+    manage.push({ to: '/admin-dashboard', label: 'Admin', icon: ShieldCheck });
+  }
+  if (manage.length) groups.push({ label: 'Manage', items: manage });
+  return groups;
+}
+
+function Sidebar({ onNavigate, onSignOut }) {
+  const { user } = useAuth();
+  const { summary } = useRewards();
+
+  return (
+    <div className="flex h-full flex-col border-r border-line bg-white text-body">
+      <Link to="/dashboard" onClick={onNavigate} className="px-5 pb-6 pt-5">
+        <Wordmark />
+      </Link>
+
+      <nav className="flex-1 space-y-6 overflow-y-auto px-3" aria-label="Main">
+        {navGroups(user?.role).map((group, i) => (
+          <div key={group.label ?? i}>
+            {group.label && <p className="mb-1 px-3 text-[13px] text-muted">{group.label}</p>}
+            <ul className="space-y-0.5">
+              {group.items.map(({ to, label, icon: Icon }) => (
+                <li key={to}>
+                  <NavLink
+                    to={to}
+                    onClick={onNavigate}
+                    className={({ isActive }) =>
+                      `relative flex items-center gap-3 rounded-md px-3 py-[7px] text-[14.5px] font-medium transition-colors ${
+                        isActive
+                          ? 'bg-canopy-50 text-canopy before:absolute before:-left-3 before:inset-y-1.5 before:w-[3px] before:rounded-r before:bg-canopy'
+                          : 'text-body hover:bg-mist hover:text-ink'
+                      }`
+                    }
+                  >
+                    <Icon size={17} strokeWidth={1.75} />
+                    {label}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </nav>
+
+      <div className="border-t border-line p-3">
+        {summary && (
+          <Link
+            to="/rewards"
+            onClick={onNavigate}
+            className="mb-2 flex items-center gap-3 rounded-md px-2 py-2 text-[13px] hover:bg-mist"
+          >
+            <LevelArt level={summary.levelIndex} size={36} />
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold text-ink">{summary.levelName}</span>
+              <span className="num text-turmeric-deep">{formatPoints(summary.points)} points</span>
+            </span>
+            {summary.currentStreak > 0 && (
+              <span className="flex items-center gap-1 font-semibold text-ink" title="Current streak">
+                <Flame size={15} className="text-turmeric" />
+                {summary.currentStreak}
+              </span>
+            )}
+          </Link>
+        )}
+        <div className="flex items-center gap-2.5 rounded-lg px-2 py-1.5">
+          <Link to="/profile" onClick={onNavigate} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md hover:opacity-90">
+            <Avatar name={user?.username} src={user?.profilePicture} size={32} />
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-semibold text-ink">{user?.username}</span>
+              <span className="block truncate text-xs text-muted">View profile</span>
+            </span>
+          </Link>
+          <button
+            type="button"
+            onClick={onSignOut}
+            className="rounded-md p-2 text-muted hover:bg-mist hover:text-ink"
+            aria-label="Sign out"
+            title="Sign out"
+          >
+            <LogOut size={17} />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Shell() {
+  const { logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
-  const [loggingOut, setLoggingOut] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
 
-  const navigationItems = [
-    { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
-    { name: 'Log Activity', path: '/log-activity', icon: Activity },
-    { name: 'Goals', path: '/goals', icon: Target },
-    { name: 'Leaderboard', path: '/leaderboard', icon: Trophy },
-    { name: 'Analytics', path: '/analytics', icon: BarChart3 },
-    { name: 'Profile', path: '/profile', icon: User },
-    { name: 'Certificate', path: '/certificate', icon: Award },
-    { name: 'Route Planner', path: '/route-planner', icon: Map },
-  ];
+  useEffect(() => {
+    setDrawerOpen(false);
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
 
-  if (user?.role === 'ROLE_ORGANIZATION_ADMIN') {
-    navigationItems.push({ name: 'Org Portal', path: '/organization-dashboard', icon: Building2 });
-  }
-
-  if (user?.role === 'ROLE_ADMIN') {
-    navigationItems.push({ name: 'Admin Portal', path: '/admin-dashboard', icon: Lock });
-  }
-
-  const handleLogout = () => {
-    setShowLogoutConfirm(true);
-  };
-
-  const confirmLogout = () => {
-    setShowLogoutConfirm(false);
-    setLoggingOut(true);
-    setTimeout(() => {
-      logout();
-      setLoggingOut(false);
-      navigate('/', { replace: true });
-    }, 1000);
+  const signOut = async () => {
+    setSigningOut(true);
+    await logout();
+    navigate('/', { replace: true });
   };
 
   return (
-    <div className="min-h-screen bg-bgEco text-textEco flex flex-col font-sans transition-colors duration-200">
-      {/* Top Navbar */}
-      <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-borderEco px-4 py-3 flex justify-between items-center shadow-sm">
-        <div className="flex items-center space-x-3">
-          <button 
-            onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="md:hidden p-1.5 rounded-lg hover:bg-emerald-50 text-slate-700 transition"
-            aria-label="Toggle Menu"
-          >
-            {sidebarOpen ? <X size={20} /> : <Menu size={20} />}
-          </button>
-          <Link to="/dashboard" className="flex items-center space-x-2">
-            <img 
-              src="https://res.cloudinary.com/dngurjsdw/image/upload/v1783233674/carbon_tracker_ojorhq.png" 
-              alt="CarbonMitra Logo" 
-              className="h-8 w-auto object-contain" 
-            />
-            <span className="font-extrabold text-xl bg-gradient-to-r from-primary-600 to-emerald-500 bg-clip-text text-transparent tracking-tight">
-              CarbonMitra
-            </span>
-          </Link>
-        </div>
+    <div className="min-h-screen lg:pl-[248px]">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-white focus:px-3 focus:py-2">
+        Skip to content
+      </a>
 
-        <div className="flex items-center space-x-4">
-          {/* User Profile Summary */}
-          <div className="hidden sm:flex flex-col text-right">
-            <span className="font-bold text-sm text-slate-800">{user?.username}</span>
-            <span className="text-[10px] text-emerald-600 uppercase tracking-widest font-black">
-              {user?.role?.replace('ROLE_', '').replace('_', ' ')}
-            </span>
-          </div>
+      {/* Desktop sidebar */}
+      <aside className="no-print fixed inset-y-0 left-0 z-30 hidden w-[248px] lg:block">
+        <Sidebar onSignOut={() => setConfirmSignOut(true)} />
+      </aside>
 
-          <button 
-            onClick={handleLogout}
-            className="p-2 rounded-lg hover:bg-red-50 text-red-500 transition-colors"
-            title="Log Out"
-          >
-            <LogOut size={18} />
-          </button>
-        </div>
-      </header>
-
-      <div className="flex flex-1 relative">
-        {/* Sidebar Navigation */}
-        <aside className={`
-          fixed md:sticky top-[57px] left-0 z-30
-          w-64 h-[calc(100vh-57px)]
-          bg-white border-r border-borderEco
-          transition-transform duration-300 ease-in-out
-          ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
-        `}>
-          <nav className="p-4 space-y-1.5 h-full flex flex-col justify-between">
-            <div className="space-y-1.5">
-              {navigationItems.map((item) => {
-                const isActive = location.pathname === item.path;
-                const Icon = item.icon;
-                return (
-                  <Link
-                    key={item.name}
-                    to={item.path}
-                    onClick={() => setSidebarOpen(false)}
-                    className={`
-                      flex items-center space-x-3 px-4 py-3 rounded-xl font-semibold text-sm transition-all duration-200
-                      ${isActive 
-                        ? 'bg-gradient-to-r from-primary-500 to-secondary-500 text-white shadow-md shadow-primary-500/15' 
-                        : 'text-slate-600 hover:bg-emerald-50/50 hover:text-primary-700'}
-                    `}
-                  >
-                    <Icon size={18} />
-                    <span>{item.name}</span>
-                  </Link>
-                );
-              })}
-            </div>
-
-            {/* Footer inside Sidebar for Desktop */}
-            <div className="pt-4 border-t border-borderEco text-center">
-              <p className="text-[11px] text-slate-400 font-semibold tracking-wider uppercase">
-                CarbonMitra © 2026<br />Empowering Net Zero
-              </p>
-            </div>
-          </nav>
-        </aside>
-
-        {/* Overlay for mobile sidebar */}
-        {sidebarOpen && (
-          <div 
-            onClick={() => setSidebarOpen(false)}
-            className="fixed inset-0 z-20 bg-slate-900/30 backdrop-blur-sm md:hidden"
-          ></div>
-        )}
-
-        {/* Main Content Area */}
-        <main className="flex-1 p-4 md:p-8 overflow-y-auto max-w-7xl mx-auto w-full relative z-10">
-          {children}
-        </main>
-        <AIChatbot />
+      {/* Mobile top bar */}
+      <div className="no-print sticky top-0 z-30 flex items-center justify-between border-b border-line bg-white/95 px-4 py-3 backdrop-blur lg:hidden">
+        <Link to="/dashboard">
+          <Wordmark />
+        </Link>
+        <button type="button" onClick={() => setDrawerOpen(true)} className="rounded-md p-2 text-ink hover:bg-mist" aria-label="Open menu">
+          <Menu size={20} />
+        </button>
       </div>
 
-      {/* Logout Confirmation Dialog (Modal) */}
-      {showLogoutConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-          <div className="bg-white border border-borderEco rounded-3xl p-6 md:p-8 max-w-sm w-full shadow-2xl text-center">
-            <div className="w-14 h-14 bg-red-50 text-red-500 rounded-full flex items-center justify-center mx-auto mb-4 border border-red-100">
-              <LogOut size={24} />
-            </div>
-            <h3 className="text-lg font-bold text-slate-900">Confirm Logout</h3>
-            <p className="text-slate-500 text-sm mt-2 leading-relaxed">
-              Are you sure you want to logout?
-            </p>
-            <div className="flex space-x-3 mt-6">
-              <button
-                type="button"
-                onClick={() => setShowLogoutConfirm(false)}
-                className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 transition"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={confirmLogout}
-                className="flex-1 px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold shadow-md transition"
-              >
-                Logout
-              </button>
-            </div>
+      {/* Mobile drawer */}
+      {drawerOpen && (
+        <div className="fixed inset-0 z-40 lg:hidden">
+          <div className="absolute inset-0 bg-ink/40" onClick={() => setDrawerOpen(false)} />
+          <div className="absolute inset-y-0 left-0 w-[272px] max-w-[85vw] animate-fade-in shadow-pop">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(false)}
+              className="absolute right-3 top-4 z-10 rounded-md p-1.5 text-muted hover:bg-mist"
+              aria-label="Close menu"
+            >
+              <X size={18} />
+            </button>
+            <Sidebar onNavigate={() => setDrawerOpen(false)} onSignOut={() => setConfirmSignOut(true)} />
           </div>
         </div>
       )}
 
-      {/* Loading Spinner during logout processing */}
-      {loggingOut && (
-        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-950/40 backdrop-blur-md">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-500 mb-4"></div>
-          <p className="text-slate-200 font-mono text-sm tracking-widest uppercase">Processing Logout...</p>
-        </div>
-      )}
+      <main id="main" className="mx-auto w-full max-w-[1180px] px-4 pb-24 pt-6 sm:px-6 lg:px-10 lg:pt-10">
+        <Suspense fallback={<PageLoader />}>
+          <Outlet />
+        </Suspense>
+      </main>
+
+      <AIChatbot />
+
+      <ConfirmDialog
+        open={confirmSignOut}
+        title="Sign out?"
+        message="You'll need to sign in again to log activities."
+        confirmLabel="Sign out"
+        tone="primary"
+        busy={signingOut}
+        onConfirm={signOut}
+        onCancel={() => setConfirmSignOut(false)}
+      />
     </div>
   );
-};
+}
 
-export default Layout;
+export default function Layout() {
+  return (
+    <RewardsProvider>
+      <Shell />
+    </RewardsProvider>
+  );
+}

@@ -13,6 +13,9 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import com.carbontrack.security.UserPrincipal;
+import com.carbontrack.exception.BadRequestException;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -44,7 +47,11 @@ public class AdminController {
 
     @DeleteMapping("/users/{id}")
     @Operation(summary = "Delete a user account by ID")
-    public ResponseEntity<ApiResponse<String>> deleteUser(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<String>> deleteUser(@AuthenticationPrincipal UserPrincipal currentUser,
+                                                          @PathVariable Long id) {
+        if (id.equals(currentUser.getId())) {
+            throw new BadRequestException("You can't delete your own admin account here");
+        }
         userService.deleteUser(id);
         return ResponseEntity.ok(ApiResponse.success("User deleted successfully"));
     }
@@ -69,9 +76,17 @@ public class AdminController {
         EmissionFactor factor = emissionFactorRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("EmissionFactor", "id", id));
 
-        factor.setKgCo2ePerUnit(details.getKgCo2ePerUnit());
-        factor.setSource(details.getSource());
-        factor.setEffectiveDate(details.getEffectiveDate());
+        Double value = details.getKgCo2ePerUnit();
+        if (value == null || value.isNaN() || value < 0 || value > 1000) {
+            throw new BadRequestException("Factor must be a number between 0 and 1000");
+        }
+        String source = details.getSource() == null ? "" : details.getSource().trim();
+        if (source.length() > 255) {
+            throw new BadRequestException("Source must be 255 characters or fewer");
+        }
+        factor.setKgCo2ePerUnit(value);
+        factor.setSource(source.isEmpty() ? factor.getSource() : source);
+        factor.setEffectiveDate(details.getEffectiveDate() != null ? details.getEffectiveDate() : java.time.LocalDate.now());
 
         EmissionFactor updated = emissionFactorRepository.save(factor);
         return ResponseEntity.ok(ApiResponse.success("Emission factor updated successfully", updated));

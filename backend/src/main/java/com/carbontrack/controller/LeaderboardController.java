@@ -28,10 +28,11 @@ public class LeaderboardController {
     }
 
     @GetMapping
-    @Operation(summary = "Get top 50 users sorted by lowest carbon footprint")
+    @Operation(summary = "Top 50 users by eco points for a period (week, month or all)")
     public ResponseEntity<ApiResponse<List<LeaderboardResponse>>> getLeaderboard(
-            @AuthenticationPrincipal UserPrincipal currentUser) {
-        List<LeaderboardResponse> response = leaderboardService.getLeaderboard(currentUser);
+            @AuthenticationPrincipal UserPrincipal currentUser,
+            @org.springframework.web.bind.annotation.RequestParam(defaultValue = "month") String period) {
+        List<LeaderboardResponse> response = leaderboardService.getLeaderboard(currentUser, period);
         return ResponseEntity.ok(ApiResponse.success("Leaderboard retrieved successfully", response));
     }
 }

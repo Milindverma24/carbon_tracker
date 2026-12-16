@@ -122,4 +122,20 @@ function clearSessionAndRedirect() {
   }
 }
 
+/** Human-readable message from an Axios error (ApiResponse message or first validation error). */
+export function getErrorMessage(error, fallback = 'Something went wrong. Please try again.') {
+  if (!error?.response) {
+    return error?.code === 'ECONNABORTED'
+      ? 'The server took too long to respond. Please try again.'
+      : "Can't reach the server. Check your connection and try again.";
+  }
+  const data = error.response.data;
+  if (data?.data && typeof data.data === 'object' && !Array.isArray(data.data)) {
+    const first = Object.values(data.data)[0];
+    if (typeof first === 'string') return first;
+  }
+  if (typeof data?.message === 'string' && data.message) return data.message;
+  return fallback;
+}
+
 export default api;

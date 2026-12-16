@@ -6,5 +6,9 @@ import com.carbontrack.security.UserPrincipal;
 import java.util.List;
 
 public interface LeaderboardService {
-    List<LeaderboardResponse> getLeaderboard(UserPrincipal currentUser);
+    /**
+     * @param period "week", "month" or "all"
+     * @return the top 50 by eco points, plus the current user's own row if they're outside it
+     */
+    List<LeaderboardResponse> getLeaderboard(UserPrincipal currentUser, String period);
 }

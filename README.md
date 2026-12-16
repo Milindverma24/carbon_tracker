@@ -1,346 +1,329 @@
 <p align="center">
-  <img src="https://res.cloudinary.com/dngurjsdw/image/upload/v1783233674/carbon_tracker_ojorhq.png" alt="CarbonMitra Logo" width="80" />
+  <img src="https://res.cloudinary.com/dngurjsdw/image/upload/v1783233674/carbon_tracker_ojorhq.png" alt="CarbonMitra logo" width="72" />
 </p>
 
-<h1 align="center">🌍 CarbonMitra</h1>
-<p align="center"><strong>Full-Stack Sustainability Analytics Platform</strong></p>
+<h1 align="center">CarbonMitra</h1>
 
 <p align="center">
-  <a href="https://github.com/Milindverma24/carbon_tracker"><img src="https://img.shields.io/badge/GitHub-Repository-181717?style=for-the-badge&logo=github" /></a>
-  <img src="https://img.shields.io/badge/Java-17-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white" />
-  <img src="https://img.shields.io/badge/Spring_Boot-3.3-6DB33F?style=for-the-badge&logo=spring-boot&logoColor=white" />
-  <img src="https://img.shields.io/badge/React-18-61DAFB?style=for-the-badge&logo=react&logoColor=black" />
-  <img src="https://img.shields.io/badge/MySQL-8-4479A1?style=for-the-badge&logo=mysql&logoColor=white" />
-  <img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" />
+  Log your commute, meals, electricity and shopping. See the carbon in kilograms, find where most of it comes from, and earn points for every kilogram you avoid.
+</p>
+
+<p align="center">
+  <a href="https://carbon-tracker-nine-mu.vercel.app"><strong>Open the live site</strong></a>
+  &nbsp;·&nbsp;
+  <a href="#run-it-locally">Run it locally</a>
+  &nbsp;·&nbsp;
+  <a href="SECURITY.md">Security</a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Java-17-ED8B00?style=flat-square&logo=openjdk&logoColor=white" alt="Java 17" />
+  <img src="https://img.shields.io/badge/Spring_Boot-3.5-6DB33F?style=flat-square&logo=springboot&logoColor=white" alt="Spring Boot 3.5" />
+  <img src="https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React 18" />
+  <img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL" />
+  <img src="https://img.shields.io/badge/License-MIT-2F8F5B?style=flat-square" alt="MIT licence" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/landing-hero.jpg" alt="CarbonMitra landing page: a photo of commuters boarding a metro train, with the headline 'Your day, measured in carbon.'" width="100%" />
 </p>
 
 ---
 
-## 📸 Screenshots
+## What it does
 
-> Add your screenshots here after deployment.
+CarbonMitra is a carbon footprint tracker built for everyday life in India. Each entry (a metro ride, a vegetarian thali, six units of electricity) is multiplied by an emission factor and added to your day. Over time you see which habits weigh the most, set reduction goals, and collect points, levels and badges for the lower-carbon choices you make.
+
+It is a full-stack app: a React frontend on Vercel and a Spring Boot API on Render, with PostgreSQL (Neon), Redis (Upstash), email through Resend and an optional AI assistant through Cohere.
+
+## A tour of the app
+
+### Landing page
+
+The hero cycles through four photos of an ordinary weekday (the metro to work, the office, the ride home, power at home). Below it, a commute calculator you fill in as a sentence compares every way of making the same trip.
+
+<p align="center">
+  <img src="docs/screenshots/commute-calculator.jpg" alt="Commute calculator: 'I travel 12 km each way, 5 days a week, by petrol car' with a yearly total of 1,037 kg CO2e and a comparison against diesel, electric, bus, metro and cycling" width="100%" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/landing-rewards.jpg" alt="Rewards section of the landing page: a photo of hands planting a sapling, the three ways to earn points, and the seven level illustrations from seedling to old-growth forest" width="100%" />
+</p>
+
+### Signing in
+
+Email and password, or Google. Password reset links are emailed and expire after 15 minutes.
+
+<p align="center">
+  <img src="docs/screenshots/sign-in.jpg" alt="Sign-in page with a photo of a metro line above a tree-lined street" width="100%" />
+</p>
+
+### Overview
+
+Today's total against a typical day, the last seven days, your level and streak, this week's challenges, where your footprint comes from, your current goal, and tips based on your biggest category.
+
+<p align="center">
+  <img src="docs/screenshots/dashboard.png" alt="Overview page with today's 6.1 kg, a seven-day bar chart, level Sprout with 264 points, category split, current goal and recent entries" width="100%" />
+</p>
+
+### Logging and planning
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/log-activity.png" alt="Log activity page with a form for a new entry and the history grouped by day" /></td>
+    <td width="50%"><img src="docs/screenshots/route-planner.jpg" alt="Route planner with a map of India and from/to fields" /></td>
+  </tr>
+  <tr>
+    <td><strong>Log activity.</strong> Pick a category and an activity, enter how much, and see the CO₂e before you save. Entries can be added for the last 7 days.</td>
+    <td><strong>Route planner.</strong> Find a route on OpenStreetMap, compare the footprint of each way to travel it, and log the trip in one step.</td>
+  </tr>
+</table>
+
+### Progress
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/rewards.png" alt="Rewards page with level, points breakdown, weekly challenges, earned badges and badges still to earn" /></td>
+    <td width="50%"><img src="docs/screenshots/goals.png" alt="Goals page with a new goal form and an active goal showing 8.9 kg saved of 25 kg" /></td>
+  </tr>
+  <tr>
+    <td><strong>Rewards.</strong> Points, the seven levels, weekly challenges and 16 badges, each showing how close you are.</td>
+    <td><strong>Goals.</strong> Set a target for a week, two weeks or a month, and see whether you're on track to reach it.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/analytics.png" alt="Analytics page with totals, a 30-day daily footprint chart, category bars and biggest sources" /></td>
+    <td width="50%"><img src="docs/screenshots/leaderboard.png" alt="Leaderboard ranked by points with week, month and all-time views" /></td>
+  </tr>
+  <tr>
+    <td><strong>Analytics.</strong> The last 30 days day by day, split by category, with your biggest single sources.</td>
+    <td><strong>Leaderboard.</strong> Weekly, monthly and all-time rankings. Other people's names are partly hidden.</td>
+  </tr>
+</table>
+
+### Organizations, admin and the assistant
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/screenshots/organization.png" alt="Organization page with combined emissions, average per member, join ID and member list" /></td>
+    <td width="33%"><img src="docs/screenshots/admin.png" alt="Admin page with tabs for users, organizations and emission factors" /></td>
+    <td width="33%"><img src="docs/screenshots/assistant.png" alt="The footprint assistant chat panel open on the overview page" /></td>
+  </tr>
+  <tr>
+    <td><strong>Organizations.</strong> Offices, colleges and housing societies share one footprint. Members join with an ID.</td>
+    <td><strong>Admin.</strong> Manage users and organizations, and edit emission factors without a redeploy.</td>
+    <td><strong>Assistant.</strong> Ask for practical ways to cut your footprint. Powered by Cohere, and optional.</td>
+  </tr>
+</table>
+
+### On a phone
+
+<p align="center">
+  <img src="docs/screenshots/mobile-landing.jpg" alt="Landing page on a phone" width="260" />
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/mobile-dashboard.png" alt="Overview page on a phone" width="260" />
+</p>
+
+### Emails
+
+Welcome, password reset, streak reminder, Sunday weekly summary and new-badge emails all share one layout. Open the `.html` files in [docs/email-previews](docs/email-previews) to see them in a browser.
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/email-previews/welcome.png" alt="Welcome email" /></td>
+    <td width="33%"><img src="docs/email-previews/digest.png" alt="Weekly summary email" /></td>
+    <td width="33%"><img src="docs/email-previews/badges.png" alt="New badge email" /></td>
+  </tr>
+</table>
 
 ---
 
-## ✨ Features
+## Rewards
 
-### 👤 User Capabilities
-- **Flexible Authentication** – Register locally or authenticate via Google OAuth2.
-- **Dynamic Emission Engine** – Log transport, electricity, food, and shopping activities with database-driven emission factors.
-- **Goal Tracking** – Set reduction goals, track savings against a baseline, and predict completion dates.
-- **Community Leaderboard** – Compare achievements with GDPR-masked usernames.
-- **Gamification** – Earn badges for streaks (7/30 days) and carbon-saving milestones.
-- **Carbon Certificates** – Generate and download personalized certificates with unique IDs.
-- **Interactive Route Planner** – Search routes on OpenStreetMap, calculate shortest paths, compare vehicle emissions, and log trips.
-- **AI Eco-Assistant** – Chat with a Cohere-powered sustainability chatbot for personalized green tips.
+| Earned for | Points |
+| :--- | ---: |
+| Each kg of CO₂e avoided | 5 |
+| Each day with at least one entry | 10 |
+| Each goal completed | 100 |
+| Each badge | 20 to 250, by tier |
 
-### 🏢 Organization Portal
-- Track aggregate emissions across all affiliated members.
-- Manage and invite users to corporate organizations.
+**CO₂e avoided** is the quantity × (reference factor − factor of what you chose). The references are a petrol car for travel, grid power for electricity and a meat meal for food. Logging less doesn't earn points on its own, so the score reflects real choices rather than gaps in the log.
 
-### 🛡️ Administrator Panel
-- Review and manage user profiles.
-- Dynamically adjust emission factors globally.
+**Levels:** Seedling (0), Sprout (200), Sapling (500), Young tree (1,000), Grove (2,000), Woodland (4,000), Old-growth forest (7,500).
 
-### 📧 Email Notifications
-- Welcome emails on registration.
-- Daily streak warnings and weekly carbon digests.
-- Password reset emails with secure tokens.
-- Gmail SMTP with graceful fallback logging.
+To keep it fair, each entry has a sensible maximum (for example 2,000 km of bus), there are at most 50 entries a day, and entries can only be dated within the last 7 days.
 
----
+## Design
 
-## 🏗️ Architecture
+- **Photography first.** Real-looking photos of Indian streets, metros, offices and farmland, shown at full colour. The site only darkens them where text sits on top.
+- **Type.** Headings are set in [Anek Latin](https://fonts.google.com/specimen/Anek+Latin) by Ek Type, a type foundry in India, at a semi-condensed width; body text is Hanken Grotesk.
+- **Colour.** Deep forest green for actions, turmeric yellow only for points and rewards, and one colour per category (transport, electricity, food, shopping) used consistently across charts and lists.
+- **Accessible by default.** Visible keyboard focus, labelled form fields, and animation that stops for anyone who asks their device for reduced motion.
+
+All photos and the level illustrations live in [`frontend/public/media`](frontend/public/media). Replace a file with one of the same name and the site picks it up; a missing file is skipped rather than shown broken.
+
+## How it's built
 
 ```
-┌──────────────┐       ┌──────────────────┐       ┌──────────────┐
-│   React +    │──────▶│  Spring Boot 3   │──────▶│   MySQL 8    │
-│   Vite       │ REST  │  (REST API)      │  JPA  │  (Primary)   │
-│   (Vercel)   │◀──────│  (Render)        │◀──────│              │
-└──────────────┘       └────────┬─────────┘       └──────────────┘
-                                │
-                       ┌────────┴─────────┐
-                       │   Redis Cache    │
-                       │   (Upstash)      │
-                       └──────────────────┘
+ React + Vite (Vercel)  ──HTTPS/JSON──▶  Spring Boot API (Render)  ──JPA──▶  PostgreSQL (Neon)
+                                                │
+                                                ├──▶  Redis (Upstash): token revocation, rate limits, cache
+                                                ├──▶  Resend: email
+                                                ├──▶  Cloudinary: profile photos
+                                                └──▶  Cohere: AI assistant (optional)
 ```
 
----
-
-## 🛠️ Technology Stack
-
-| Layer | Technologies |
+| Part | Technology |
 | :--- | :--- |
-| **Backend** | Java 17, Spring Boot 3.3, Spring Security 6, Spring Data JPA, Flyway, Maven |
-| **Frontend** | React 18, Vite, Tailwind CSS, Recharts, Leaflet.js, Lucide Icons |
-| **Database** | MySQL 8 |
-| **Cache** | Redis (Upstash for production) |
-| **Auth** | JWT (Access + Refresh Tokens), Google OAuth2, BCrypt |
-| **Email** | Gmail SMTP (production), Console fallback (development) |
-| **AI** | Cohere Chat API |
-| **Maps** | OpenStreetMap + OSRM Routing + Nominatim Geocoding |
-| **Docs** | Swagger / OpenAPI 3 (SpringDoc) |
-| **Monitoring** | Spring Boot Actuator |
+| Frontend | React 18, Vite 6, React Router 7, Tailwind CSS, Recharts, Leaflet, Lucide icons |
+| Backend | Java 17, Spring Boot 3.5, Spring Security 6, Spring Data JPA, Flyway, Maven |
+| Data | PostgreSQL with Flyway migrations, Redis |
+| Sign-in | JWT access and refresh tokens, Google OAuth2, BCrypt |
+| Email | Resend HTTP API, with HTML templates in `service/email` |
+| Maps | OpenStreetMap tiles, Nominatim geocoding, OSRM routing |
+| API docs | OpenAPI 3 with Swagger UI (SpringDoc) |
 
----
-
-## 📂 Folder Structure
+<details>
+<summary>Folder structure</summary>
 
 ```
 carbon_track/
 ├── backend/
 │   ├── src/main/java/com/carbontrack/
-│   │   ├── config/         # App & OpenAPI configuration
-│   │   ├── controller/     # REST Controllers
-│   │   ├── dto/            # Data Transfer Objects
-│   │   ├── entity/         # JPA Entities
-│   │   ├── event/          # Spring Application Events
-│   │   ├── exception/      # Global Exception Handler
-│   │   ├── listener/       # Event Listeners
-│   │   ├── mapper/         # MapStruct Mappers
-│   │   ├── repository/     # Spring Data JPA Repositories
-│   │   ├── security/       # JWT, OAuth2, Spring Security
-│   │   └── service/        # Business Logic & Implementations
+│   │   ├── config/        App, Redis, async and OpenAPI configuration
+│   │   ├── controller/    REST endpoints
+│   │   ├── dto/           Request and response objects
+│   │   ├── entity/        JPA entities
+│   │   ├── event/         Application events (activity logged, photo uploaded)
+│   │   ├── exception/     Error types and the global JSON error handler
+│   │   ├── listener/      After-commit listeners (badges, goals, photo upload)
+│   │   ├── repository/    Spring Data repositories
+│   │   ├── security/      JWT, OAuth2, rate limiting, Spring Security config
+│   │   └── service/       Business logic, rewards and email templates
 │   ├── src/main/resources/
 │   │   ├── application.yml
-│   │   └── db/migration/   # Flyway SQL migrations
-│   ├── .env                # Local secrets (git-ignored)
+│   │   └── db/migration/  Flyway SQL migrations
 │   └── pom.xml
 ├── frontend/
+│   ├── public/media/      Photos and level illustrations
 │   ├── src/
-│   │   ├── components/     # Reusable UI components
-│   │   ├── context/        # React Context (Auth)
-│   │   ├── pages/          # Page components
-│   │   └── services/       # Axios API client
-│   ├── vercel.json         # Vercel SPA routing
+│   │   ├── components/    Layout, UI kit, media helpers, assistant
+│   │   ├── context/       Auth and rewards state
+│   │   ├── lib/           Formatting, activities, rewards, map loader
+│   │   ├── pages/         One file per screen
+│   │   └── services/      Axios client with token refresh
+│   ├── vercel.json        SPA routing and security headers
 │   └── package.json
-├── .env.example            # Environment variable template
-├── .gitignore
-├── LICENSE
+├── docs/                  Screenshots and email previews used in this README
+├── .env.example           Template for backend settings
+├── SECURITY.md
 └── README.md
 ```
+</details>
 
 ---
 
-## 🚀 Installation & Local Setup
+## Run it locally
 
-### Prerequisites
-- Java 17+
-- Node.js 18+
-- MySQL 8+
-- Redis
-- Maven
+You need Java 17+, Node.js 18+, Maven, PostgreSQL 14+ and Redis. Docker is the quickest way to get the last two:
 
-### 1. Clone the Repository
+```bash
+docker run -d --name cm-postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=carbonmitra -p 5432:5432 postgres:16
+docker run -d --name cm-redis -p 6379:6379 redis:7
+```
+
+**1. Clone and configure**
+
 ```bash
 git clone https://github.com/Milindverma24/carbon_tracker.git
 cd carbon_tracker
-```
-
-### 2. Configure Environment Variables
-```bash
 cp .env.example backend/.env
 ```
-Edit `backend/.env` and fill in your actual values.
 
-### 3. Create MySQL Database
-```sql
-CREATE DATABASE carbonmitra;
-```
+Fill in `backend/.env`. For a local run you need the database and Redis settings, a `JWT_SECRET` (`openssl rand -base64 48`), and values for `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`; any placeholder such as `unused` works if you don't need Google sign-in. Email, profile photos and the assistant switch themselves off when their keys are missing.
 
-### 4. Run Backend
+**2. Start the API**
+
 ```bash
 cd backend
 mvn spring-boot:run
 ```
-Flyway will automatically run all database migrations.
 
-### 5. Run Frontend
+Flyway creates the tables on first start. The API runs on http://localhost:8080, with interactive docs at http://localhost:8080/swagger-ui.html.
+
+**3. Start the frontend**
+
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
-Open [http://localhost:5173](http://localhost:5173).
 
-### 6. Swagger API Docs
-Open [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html).
+Open http://localhost:5173.
 
----
+**4. Run the tests**
 
-## 🔐 Environment Variables
-
-| Variable | Description |
-| :--- | :--- |
-| `DB_HOST` | MySQL host |
-| `DB_PORT` | MySQL port (default: 3306) |
-| `DB_NAME` | Database name |
-| `DB_USER` | Database username |
-| `DB_PASSWORD` | Database password |
-| `REDIS_HOST` | Redis host |
-| `REDIS_PORT` | Redis port (default: 6379) |
-| `JWT_SECRET` | 256-bit hex key for JWT signing |
-| `GOOGLE_CLIENT_ID` | Google OAuth2 Client ID |
-| `GOOGLE_CLIENT_SECRET` | Google OAuth2 Client Secret |
-| `SPRING_MAIL_USERNAME` | Gmail account address (e.g., your_email@gmail.com) |
-| `SPRING_MAIL_PASSWORD` | Google App Password (16 characters) |
-| `COHERE_API_KEY` | Cohere AI API key |
-| `FRONTEND_URL` | Frontend URL for CORS & OAuth redirect |
-| `VITE_API_URL` | Backend API URL (frontend) |
-
----
-
-## 🔑 Authentication
-
-### JWT Flow
-1. User registers or logs in → receives `accessToken` + `refreshToken`.
-2. Access token expires in **1 hour**; refresh token in **7 days**.
-3. Frontend auto-refreshes expired access tokens using the refresh token.
-
-### Google OAuth2 Flow
-1. User clicks "Login with Google" → redirected to Google consent screen.
-2. Google returns authorization code → backend exchanges for user info.
-3. Backend creates/updates user and returns JWT tokens.
-
-**Production OAuth Setup:**
-- **Authorized JavaScript Origins**: `https://your-backend.onrender.com`
-- **Authorized Redirect URIs**: `https://your-backend.onrender.com/login/oauth2/code/google`
-
----
-
-## 📖 API Documentation
-
-### Authentication (`/api/auth`)
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| POST | `/api/auth/register` | Create local account |
-| POST | `/api/auth/login` | Local authentication |
-| POST | `/api/auth/refresh` | Rotate access/refresh tokens |
-
-### Activities (`/api/activities`)
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| POST | `/api/activities` | Log an activity |
-| GET | `/api/activities` | Get user's activity history |
-| DELETE | `/api/activities/{id}` | Delete an activity log |
-
-### Goals (`/api/goals`)
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| POST | `/api/goals` | Set a reduction goal |
-| GET | `/api/goals/{id}/progress` | Check goal progress |
-| GET | `/api/goals/{id}/prediction` | Forecast completion |
-
-### Other Endpoints
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| GET | `/api/analytics` | Dashboard metrics |
-| GET | `/api/leaderboard` | Community rankings |
-| GET | `/api/recommendations` | Personalized tips |
-| GET | `/api/badges` | Earned badges |
-| POST | `/api/ai/chat` | AI Eco-Assistant |
-
-Full interactive docs: **Swagger UI** at `/swagger-ui.html`.
-
----
-
-## 🌐 Deployment Guide
-
-### Backend → Render
-
-1. Push code to GitHub.
-2. Create a **Web Service** on [Render](https://render.com).
-3. Connect your GitHub repository.
-4. Configure:
-   - **Root Directory**: `backend`
-   - **Build Command**: `mvn clean package -DskipTests`
-   - **Start Command**: `java -jar target/carbontrack-backend-0.0.1-SNAPSHOT.jar`
-   - **Environment**: `Java 17`
-5. Add all environment variables from `.env.example` in Render's Environment tab.
-6. Render auto-detects the `PORT` variable and assigns it.
-
-### Frontend → Vercel
-
-1. Import the `frontend` folder on [Vercel](https://vercel.com).
-2. Set **Root Directory** to `frontend`.
-3. Add environment variable:
-   - `VITE_API_URL` = `https://your-backend.onrender.com`
-4. Deploy. Vercel handles SPA routing via `vercel.json`.
-
-### Database → Free MySQL Hosting
-
-| Provider | Free Tier |
-| :--- | :--- |
-| [Railway](https://railway.app) | 500 MB MySQL |
-| [PlanetScale](https://planetscale.com) | 5 GB (MySQL-compatible) |
-| [Aiven](https://aiven.io) | Free MySQL tier |
-| [FreeSQLDatabase](https://freesqldatabase.com) | 5 MB (testing only) |
-
-### Redis → Upstash
-
-1. Create a free Redis database at [Upstash](https://upstash.com).
-2. Copy the **host** and **port** into your environment variables.
-
-### Email → Gmail SMTP
-
-1. Enable 2-Step Verification on your Google Account: [Google Sign-in Options](https://myaccount.google.com/signinoptions/two-step-verification).
-2. Go to [Google App Passwords](https://myaccount.google.com/apppasswords).
-3. Generate a new App Password (select 'Other' and name it `CarbonMitra`).
-4. Copy the generated 16-character password.
-5. Save it as `SPRING_MAIL_PASSWORD` in your environment variables, and save your email as `SPRING_MAIL_USERNAME`.
-
-### Google OAuth → Production
-
-1. Go to [Google Cloud Console](https://console.cloud.google.com/apis/credentials).
-2. Update **Authorized JavaScript Origins** with your Render backend URL.
-3. Update **Authorized Redirect Redirect URIs** with: `https://your-backend.onrender.com/login/oauth2/code/google`
-
----
-
-## 🧪 Testing
 ```bash
-cd backend
-mvn test
+cd backend && mvn test
+cd frontend && npm run build
 ```
 
----
+### Settings
 
-## 🔮 Future Enhancements
-
-- [ ] AI-Powered Monthly Carbon Audits with PDF export
-- [ ] Real-Time Green Grid Scheduler (clean energy optimization)
-- [ ] Collaborative Eco-Challenges & Group Pledges
-- [ ] Simulated Carbon Offset Marketplace
-- [ ] Push Notifications (PWA)
-- [ ] Mobile App (React Native)
-
----
-
-## 🤝 Contributing
-
-1. Fork the repository.
-2. Create a feature branch: `git checkout -b feature/amazing-feature`
-3. Commit changes: `git commit -m 'Add amazing feature'`
-4. Push to branch: `git push origin feature/amazing-feature`
-5. Open a Pull Request.
+| Variable | What it's for |
+| :--- | :--- |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | PostgreSQL connection |
+| `FLYWAY_URL` | Direct (non-pooled) JDBC URL for migrations, needed with Neon's pooler |
+| `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`, `REDIS_SSL_ENABLED` | Redis; set SSL to `true` for Upstash |
+| `JWT_SECRET` | Base64 signing key of 32+ bytes: `openssl rand -base64 48` |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in |
+| `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `RESEND_FROM_NAME` | Email sending |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Profile photo storage |
+| `COHERE_API_KEY`, `COHERE_MODEL` | Optional AI assistant; model defaults to `command-a-03-2025` |
+| `FRONTEND_URL` | Allowed frontend origin(s) for CORS, Google sign-in and email links. Comma-separate several; the first is used in emails |
+| `API_DOCS_ENABLED` | Set to `false` in production to hide Swagger UI (default `true`) |
+| `APP_TIMEZONE` | Time zone for scheduled emails and goal checks (default `Asia/Kolkata`) |
+| `DAILY_BASELINE_KG` | The "typical day" that goal savings are measured against (default `15`) |
+| `VITE_API_URL` | Frontend only: the API's address |
 
 ---
 
-## 📄 License
+## Deploying
 
-This project is licensed under the **MIT License**. See [LICENSE](LICENSE) for details.
+**API on Render.** Create a Web Service with root directory `backend`, build command `mvn clean package -DskipTests` and start command `java -jar target/carbontrack-backend-0.0.1-SNAPSHOT.jar`. Add the settings above in the Environment tab, and set `API_DOCS_ENABLED=false`.
+
+**Frontend on Vercel.** Import the repository with root directory `frontend` and set `VITE_API_URL` to your Render URL. `vercel.json` handles routing and adds the security headers. If the API isn't on an `onrender.com` address, add its origin to `connect-src` in the Content-Security-Policy in `vercel.json`.
+
+**Database on Neon.** Use the pooled host for `DB_HOST` and the direct endpoint for `FLYWAY_URL`. Migrations run on startup.
+
+**Redis on Upstash.** Copy the host, port and password, and set `REDIS_SSL_ENABLED=true`.
+
+**Email on Resend.** Verify a sending domain and set `RESEND_FROM_EMAIL` to an address on it. The default `onboarding@resend.dev` sender only delivers to the Resend account owner.
+
+**Google sign-in.** In Google Cloud Console, add your Render URL as an authorised JavaScript origin and `https://<your-api>.onrender.com/login/oauth2/code/google` as an authorised redirect URI.
 
 ---
 
-## 👨‍💻 Author
+## Security
 
-**Milind Verma**
+The main protections, in brief. [SECURITY.md](SECURITY.md) has the full list and how to report a problem.
 
-[![GitHub](https://img.shields.io/badge/GitHub-Milindverma24-181717?style=for-the-badge&logo=github)](https://github.com/Milindverma24)
-[![LinkedIn](https://img.shields.io/badge/LinkedIn-Connect-0A66C2?style=for-the-badge&logo=linkedin)](https://www.linkedin.com/in/milind-verma-8aa10a308/)
+- **Passwords** are hashed with BCrypt and must be 8 to 72 characters.
+- **Sign-in tokens:**
+  - Access tokens last 15 minutes and refresh tokens 7 days.
+  - Each token is typed, so a refresh token can't be used as an access token, and refresh tokens are rotated on every use.
+  - Signing out revokes both tokens in Redis.
+- **Rate limits** apply to sign-in (per IP address and per account), registration, password reset emails (per address) and the AI assistant.
+- **Access control:** admin and organization endpoints check roles, and users can only change their own entries.
+- **Browser protections:** a strict Content-Security-Policy, HSTS, `X-Frame-Options: DENY` and a CORS allow-list.
+- **Google sign-in** returns tokens in the URL fragment, so they never reach a server log.
+- **Internals:** only `/actuator/health` and `/actuator/info` are public.
 
 ---
 
-<p align="center">
-  Made with 💚 for a greener planet.
-</p>
+## License
+
+MIT. See [LICENSE](LICENSE).
+
+## Author
+
+**Milind Verma** · [GitHub](https://github.com/Milindverma24) · [LinkedIn](https://www.linkedin.com/in/milind-verma-8aa10a308/)

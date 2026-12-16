@@ -54,6 +54,8 @@ public class ActivityLogServiceImpl implements ActivityLogService {
         User user = userRepository.findById(currentUser.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", currentUser.getId()));
 
+        validatePlausibility(request, currentUser.getId());
+
         // Perform calculation using the DB-driven Emission Calculation Engine
         Double calculatedCo2e = emissionCalculatorService.calculateEmission(request.getActivityType(), request.getQuantity());
 
@@ -82,6 +84,46 @@ public class ActivityLogServiceImpl implements ActivityLogService {
         eventPublisher.publishEvent(new com.carbontrack.event.CarbonCalculatedEvent(this, user.getId(), log.getActivityType(), log.getCo2e()));
 
         return ActivityLogMapper.toResponse(log);
+    }
+
+    /** Upper bound for a single entry, per activity type. Keeps typos and point farming out of the data. */
+    private static final java.util.Map<String, Double> MAX_QUANTITY = java.util.Map.ofEntries(
+            java.util.Map.entry("FLIGHT_SHORT_HAUL", 5_000.0), java.util.Map.entry("FLIGHT_LONG_HAUL", 20_000.0),
+            java.util.Map.entry("CAR_PETROL", 2_000.0), java.util.Map.entry("CAR_DIESEL", 2_000.0),
+            java.util.Map.entry("CAR_ELECTRIC", 2_000.0), java.util.Map.entry("BUS", 2_000.0), java.util.Map.entry("TRAIN", 3_000.0),
+            java.util.Map.entry("ELECTRICITY_GRID", 2_000.0), java.util.Map.entry("ELECTRICITY_SOLAR", 2_000.0),
+            java.util.Map.entry("MEAL_VEGAN", 10.0), java.util.Map.entry("MEAL_VEGETARIAN", 10.0),
+            java.util.Map.entry("MEAL_MEAT", 10.0), java.util.Map.entry("MEAL_FISH", 10.0),
+            java.util.Map.entry("SHOPPING_CLOTHING", 50.0), java.util.Map.entry("SHOPPING_ELECTRONICS", 20.0),
+            java.util.Map.entry("SHOPPING_FURNITURE", 20.0), java.util.Map.entry("SHOPPING_GENERAL", 500.0)
+    );
+    private static final int MAX_ENTRIES_PER_DAY = 50;
+    private static final int MAX_BACKDATE_DAYS = 7;
+
+    private void validatePlausibility(ActivityLogRequest request, Long userId) {
+        Double max = MAX_QUANTITY.get(request.getActivityType());
+        if (max != null && request.getQuantity() > max) {
+            throw new BadRequestException(String.format(java.util.Locale.ROOT,
+                    "That's more than we accept in one entry (max %,.0f %s). Split it into separate entries if it's correct.",
+                    max, request.getUnit()));
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        if (request.getLogDate() != null) {
+            if (request.getLogDate().isAfter(now.plusMinutes(5))) {
+                throw new BadRequestException("Activities can't be logged for a future date.");
+            }
+            if (request.getLogDate().isBefore(now.toLocalDate().minusDays(MAX_BACKDATE_DAYS).atStartOfDay())) {
+                throw new BadRequestException("Activities can only be added for the last " + MAX_BACKDATE_DAYS + " days.");
+            }
+        }
+
+        java.time.LocalDate day = (request.getLogDate() != null ? request.getLogDate() : now).toLocalDate();
+        int entriesThatDay = activityLogRepository.findLogTimestamps(userId, day.atStartOfDay(),
+                day.atTime(java.time.LocalTime.MAX)).size();
+        if (entriesThatDay >= MAX_ENTRIES_PER_DAY) {
+            throw new BadRequestException("You've reached the limit of " + MAX_ENTRIES_PER_DAY + " entries for one day.");
+        }
     }
 
     @Override

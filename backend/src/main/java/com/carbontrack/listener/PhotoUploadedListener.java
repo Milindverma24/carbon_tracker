@@ -5,7 +5,8 @@ import com.carbontrack.event.PhotoUploadedEvent;
 import com.carbontrack.repository.UserRepository;
 import com.carbontrack.service.CloudinaryService;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.event.EventListener;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,8 +24,7 @@ public class PhotoUploadedListener {
     }
 
     @Async("cloudinaryExecutor")
-    @EventListener
-    @Transactional
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void handlePhotoUploaded(PhotoUploadedEvent event) {
         log.info("PhotoUploadedListener: Starting background Cloudinary upload for User ID {}", event.getUserId());
         try {
@@ -37,6 +37,13 @@ public class PhotoUploadedListener {
             }
         } catch (Exception e) {
             log.error("PhotoUploadedListener: Failed to upload user profile photo to Cloudinary: {}", e.getMessage(), e);
+            // Don't leave the account stuck on the "uploading" placeholder
+            userRepository.findById(event.getUserId()).ifPresent(user -> {
+                if ("uploading".equals(user.getProfilePicture())) {
+                    user.setProfilePicture(null);
+                    userRepository.save(user);
+                }
+            });
         }
     }
 }

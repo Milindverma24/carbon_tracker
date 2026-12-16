@@ -3,69 +3,141 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
   body {
-    background-color: #F8FCF8;
-    color: #1C2B22;
-    @apply font-sans antialiased;
+    @apply bg-mist font-sans text-[15px] leading-relaxed text-body antialiased;
+    font-feature-settings: 'ss01';
   }
-
+  h1, h2, h3, h4 {
+    @apply font-display text-ink;
+    font-stretch: 92%;
+    letter-spacing: -0.01em;
+  }
+  .font-display {
+    font-stretch: 92%;
+  }
+  .condensed {
+    font-stretch: 80%;
+  }
   ::selection {
-    background-color: rgba(129, 199, 132, 0.3);
-    color: #1C2B22;
+    background: #d7e5de;
+    color: #14231c;
+  }
+  :focus-visible {
+    outline: 2px solid #2c6350;
+    outline-offset: 2px;
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
   }
 }
 
-/* Glassmorphism custom classes matching the eco palette */
-.glass {
-  background: rgba(255, 255, 255, 0.8);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid #E5F3E7;
-}
-
-/* Custom Scrollbars */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #E5F3E7;
-  border-radius: 99px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #81C784;
-}
-
-/* Micro-animations */
-@keyframes pulseGlow {
-  0%, 100% {
-    opacity: 0.1;
+@layer components {
+  .panel {
+    @apply rounded-panel border border-line bg-white;
   }
-  50% {
-    opacity: 0.2;
+  .panel-pad {
+    @apply p-5 sm:p-6;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn-primary {
+    @apply btn bg-canopy text-white hover:bg-canopy-600;
+  }
+  .btn-secondary {
+    @apply btn border border-line bg-white text-ink hover:bg-mist;
+  }
+  .btn-ghost {
+    @apply btn text-body hover:bg-mist hover:text-ink;
+  }
+  .btn-danger {
+    @apply btn bg-danger text-white hover:bg-[#912018];
+  }
+  .btn-sm {
+    @apply px-3 py-1.5 text-[13px];
+  }
+
+  .field-label {
+    @apply mb-1.5 block text-sm font-medium text-ink;
+  }
+  .field-hint {
+    @apply mt-1.5 text-[13px] text-muted;
+  }
+  .field-error {
+    @apply mt-1.5 text-[13px] font-medium text-danger;
+  }
+  .input {
+    @apply block w-full rounded-lg border border-line bg-white px-3.5 py-2.5 text-[15px] text-ink placeholder:text-muted/70 transition-colors focus:border-canopy-400 focus:outline-none focus:ring-2 focus:ring-canopy-100 disabled:bg-mist disabled:text-muted;
+  }
+  .input-invalid {
+    @apply border-danger focus:border-danger focus:ring-danger-soft;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold;
+  }
+
+  .link {
+    @apply font-semibold text-canopy-600 underline decoration-canopy-200 underline-offset-2 hover:decoration-canopy-500;
+  }
+
+  .range {
+    @apply h-1.5 cursor-pointer appearance-none rounded-full bg-line;
+    accent-color: #163a2e;
+  }
+  .range::-webkit-slider-thumb {
+    @apply h-5 w-5 appearance-none rounded-full border-2 border-white bg-canopy shadow;
+  }
+  .range::-moz-range-thumb {
+    @apply h-5 w-5 rounded-full border-2 border-white bg-canopy shadow;
+  }
+  .range:focus-visible {
+    @apply outline-none ring-2 ring-canopy-300 ring-offset-2;
+  }
+
+  .data-table {
+    @apply w-full text-left text-sm;
+  }
+  .data-table th {
+    @apply border-b border-line px-4 py-3 text-[13px] font-medium text-muted;
+  }
+  .data-table td {
+    @apply border-b border-line/70 px-4 py-3.5 align-middle;
+  }
+  .data-table tbody tr:last-child td {
+    @apply border-b-0;
   }
 }
 
-.ambient-glow {
-  position: relative;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
-.ambient-glow::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  border-radius: inherit;
-  box-shadow: 0 0 40px rgba(76, 175, 80, 0.25);
-  z-index: -1;
-  animation: pulseGlow 6s ease-in-out infinite;
-  pointer-events: none;
+/* Toast styling to match the app */
+.Toastify__toast {
+  font-family: 'Hanken Grotesk', system-ui, sans-serif;
+  font-size: 14px;
+  border-radius: 10px;
+  border: 1px solid #dce3df;
+  box-shadow: 0 12px 32px -12px rgba(20, 35, 28, 0.28);
+  color: #14231c;
+}
+.Toastify__progress-bar--success { background: #2f8f5b; }
+.Toastify__progress-bar--error { background: #b42318; }
+
+/* Leaflet sits under app overlays */
+.leaflet-container {
+  font-family: 'Hanken Grotesk', system-ui, sans-serif;
+}
+
+@media print {
+  .no-print { display: none !important; }
 }

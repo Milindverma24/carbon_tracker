@@ -1,162 +1,172 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, ReferenceLine } from 'recharts';
+import { BarChart3 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import api from '../services/api';
-import { 
-  ResponsiveContainer, 
-  BarChart, 
-  Bar, 
-  Cell,
-  XAxis, 
-  YAxis, 
-  Tooltip, 
-  LineChart, 
-  Line,
-  CartesianGrid
-} from 'recharts';
-import { BarChart3, TrendingUp, Sparkles } from 'lucide-react';
-import BackButton from '../components/BackButton';
+import { EmptyState, ErrorState, PageHeader, PageLoader } from '../components/ui';
+import { CATEGORY_KEYS, activityLabel, categoryMeta } from '../lib/activities';
+import { formatKg, formatNumber } from '../lib/format';
 
-const COLORS = ['#2E7D32', '#4CAF50', '#81C784', '#61af65', '#246227'];
+function TrendTooltip({ active, payload }) {
+  if (!active || !payload?.length) return null;
+  const p = payload[0].payload;
+  return (
+    <div className="rounded-lg border border-line bg-white px-3 py-2 text-[13px] shadow-pop">
+      <p className="font-semibold text-ink">{p.label}</p>
+      <p className="num text-muted">{formatKg(p.kg)} CO₂e</p>
+    </div>
+  );
+}
 
 const Analytics = () => {
   const [analytics, setAnalytics] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [logs, setLogs] = useState([]);
+  const [error, setError] = useState(false);
 
-  useEffect(() => {
-    const fetchAnalytics = async () => {
-      try {
-        const response = await api.get('/api/analytics');
-        if (response.data.success) {
-          setAnalytics(response.data.data);
-        }
-      } catch (err) {
-        console.error("Failed to fetch analytics", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchAnalytics();
+  const load = useCallback(async () => {
+    setError(false);
+    try {
+      const [a, l] = await Promise.all([api.get('/api/analytics'), api.get('/api/activities')]);
+      setAnalytics(a.data?.data ?? {});
+      setLogs(l.data?.data ?? []);
+    } catch {
+      setError(true);
+    }
   }, []);
 
-  if (loading) {
-    return (
-      <div className="min-h-[70vh] flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-500"></div>
-      </div>
-    );
-  }
+  useEffect(() => {
+    load();
+  }, [load]);
 
-  const trendData = analytics?.monthlyTrend 
-    ? Object.keys(analytics.monthlyTrend).map(date => ({
-        date: date.substring(5), 
-        quantity: analytics.monthlyTrend[date]
-      }))
-    : [];
+  const trend = useMemo(
+    () =>
+      Object.entries(analytics?.monthlyTrend ?? {}).map(([date, kg]) => {
+        const d = new Date(`${date}T00:00:00`);
+        return { tick: d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }), label: d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }), kg };
+      }),
+    [analytics],
+  );
 
-  const categoryData = analytics?.categoryBreakdown
-    ? Object.keys(analytics.categoryBreakdown).map((key, idx) => ({
-        category: key,
-        value: analytics.categoryBreakdown[key],
-        fill: COLORS[idx % COLORS.length]
-      })).filter(c => c.value > 0)
-    : [];
+  const categories = useMemo(() => {
+    const rows = CATEGORY_KEYS.map((key) => ({ key, ...categoryMeta(key), kg: analytics?.categoryBreakdown?.[key] ?? 0 }));
+    return [...rows].sort((a, b) => b.kg - a.kg);
+  }, [analytics]);
+
+  const topActivities = useMemo(() => {
+    const since = Date.now() - 30 * 86400000;
+    const totals = {};
+    logs
+      .filter((l) => new Date(l.logDate).getTime() >= since)
+      .forEach((l) => {
+        totals[l.activityType] = (totals[l.activityType] ?? 0) + l.co2e;
+      });
+    return Object.entries(totals)
+      .map(([type, kg]) => ({ type, kg }))
+      .sort((a, b) => b.kg - a.kg)
+      .slice(0, 5);
+  }, [logs]);
+
+  if (error) return <ErrorState message="We couldn't load your analytics." onRetry={load} />;
+  if (!analytics) return <PageLoader />;
+
+  const monthTotal = analytics.monthlyCo2 ?? 0;
+  const activeDays = trend.filter((d) => d.kg > 0).length;
+  const avgPerActiveDay = activeDays ? monthTotal / activeDays : 0;
+  const maxCategory = categories[0]?.kg || 1;
+  const top = categories[0];
 
   return (
     <>
-      <BackButton />
-      <div className="space-y-6">
-        <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 uppercase">Sustainability Analytics</h1>
-          <p className="text-slate-500 text-sm font-medium mt-1">Deep dive into your daily activity history, footprints, and category comparisons.</p>
-        </div>
+      <PageHeader backTo="/dashboard" title="Analytics" description="Your footprint over the last 30 days, and where it comes from." />
 
-        {/* Grid of aggregates */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="bg-white border border-borderEco p-6 rounded-3xl text-center shadow-sm hover:shadow-md transition">
-            <p className="text-xs text-slate-400 uppercase tracking-wider font-bold mb-1">Today's Total</p>
-            <h2 className="text-4xl font-extrabold text-slate-800">{analytics?.todayCo2 || 0} kg</h2>
-            <p className="text-[11px] text-slate-450 mt-2 font-semibold">Carbon generated today relative to 15 kg avg.</p>
+      <dl className="mb-5 grid grid-cols-2 gap-px overflow-hidden rounded-panel border border-line bg-line sm:grid-cols-4">
+        {[
+          ['Today', formatKg(analytics.todayCo2)],
+          ['Last 7 days', formatKg(analytics.weeklyCo2)],
+          ['Last 30 days', formatKg(monthTotal)],
+          ['Per day logged', formatKg(avgPerActiveDay)],
+        ].map(([label, value]) => (
+          <div key={label} className="bg-white px-5 py-4">
+            <dt className="text-sm text-muted">{label}</dt>
+            <dd className="num mt-1 font-display text-2xl font-semibold text-ink">{value}</dd>
           </div>
-          <div className="bg-white border border-borderEco p-6 rounded-3xl text-center shadow-sm hover:shadow-md transition">
-            <p className="text-xs text-slate-400 uppercase tracking-wider font-bold mb-1">Weekly Aggregate</p>
-            <h2 className="text-4xl font-extrabold text-slate-800">{analytics?.weeklyCo2 || 0} kg</h2>
-            <p className="text-[11px] text-slate-450 mt-2 font-semibold">Aggregated carbon generated in the last 7 days.</p>
-          </div>
-          <div className="bg-white border border-borderEco p-6 rounded-3xl text-center shadow-sm hover:shadow-md transition">
-            <p className="text-xs text-slate-400 uppercase tracking-wider font-bold mb-1">Monthly Aggregate</p>
-            <h2 className="text-4xl font-extrabold text-slate-800">{analytics?.monthlyCo2 || 0} kg</h2>
-            <p className="text-[11px] text-slate-450 mt-2 font-semibold">Aggregated carbon generated in the last 30 days.</p>
-          </div>
-        </div>
+        ))}
+      </dl>
 
-        {/* Main Charts Area */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Monthly Daily Trend Line Chart */}
-          <div className="lg:col-span-2 bg-white border border-borderEco p-6 rounded-3xl shadow-sm">
-            <h3 className="text-lg font-bold mb-6 flex items-center space-x-2 text-slate-800">
-              <TrendingUp size={18} className="text-primary-500" />
-              <span>30-Day Daily Footprint Trend</span>
-            </h3>
-            <div className="h-80 w-full">
-              {trendData.length > 0 ? (
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={trendData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                    <XAxis dataKey="date" stroke="#94a3b8" fontSize={11} tickLine={false} />
-                    <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} />
-                    <Tooltip contentStyle={{ background: '#ffffff', border: '1px solid #E5F3E7', borderRadius: '12px', color: '#1C2B22', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }} />
-                    <Line type="monotone" dataKey="quantity" stroke="#4CAF50" strokeWidth={3} dot={{ r: 2 }} activeDot={{ r: 5 }} />
-                  </LineChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="h-full flex items-center justify-center text-slate-400 font-semibold">No trend data logged.</div>
+      {monthTotal === 0 ? (
+        <div className="panel">
+          <EmptyState icon={BarChart3} title="No entries in the last 30 days" action={<Link to="/log-activity" className="btn-primary">Log an activity</Link>}>
+            Charts appear here once you've logged a few activities.
+          </EmptyState>
+        </div>
+      ) : (
+        <>
+          <section className="panel panel-pad">
+            <h2 className="text-lg font-semibold">Daily footprint</h2>
+            <p className="text-sm text-muted">Dashed line: a typical day (15 kg CO₂e)</p>
+            <div className="mt-5 h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={trend} margin={{ top: 6, right: 8, bottom: 0, left: -16 }}>
+                  <defs>
+                    <linearGradient id="trendFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#2C6350" stopOpacity={0.18} />
+                      <stop offset="100%" stopColor="#2C6350" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid vertical={false} stroke="#EEF1EF" />
+                  <XAxis dataKey="tick" tickLine={false} axisLine={false} interval={4} tick={{ fill: '#6B7A73', fontSize: 12 }} />
+                  <YAxis tickLine={false} axisLine={false} tick={{ fill: '#6B7A73', fontSize: 12 }} width={44} />
+                  <ReferenceLine y={15} ifOverflow="extendDomain" stroke="#AFCBBD" strokeDasharray="4 4" />
+                  <Tooltip content={<TrendTooltip />} />
+                  <Area type="monotone" dataKey="kg" stroke="#1F4D3D" strokeWidth={2} fill="url(#trendFill)" activeDot={{ r: 4 }} isAnimationActive={false} />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </section>
+
+          <div className="mt-5 grid gap-5 lg:grid-cols-2">
+            <section className="panel panel-pad">
+              <h2 className="text-lg font-semibold">By category</h2>
+              <ul className="mt-5 space-y-4">
+                {categories.map((c) => (
+                  <li key={c.key}>
+                    <div className="mb-1.5 flex justify-between text-sm">
+                      <span className="font-medium text-ink">{c.label}</span>
+                      <span className="num text-muted">
+                        {formatKg(c.kg)} <span className="ml-1">({monthTotal ? Math.round((c.kg / monthTotal) * 100) : 0}%)</span>
+                      </span>
+                    </div>
+                    <div className="h-2.5 rounded-full bg-mist">
+                      <div className="h-full rounded-full" style={{ width: `${(c.kg / maxCategory) * 100}%`, background: c.color }} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              {top?.kg > 0 && (
+                <p className="mt-6 border-t border-line pt-4 text-sm text-body">
+                  {top.label} is your largest source at {Math.round((top.kg / monthTotal) * 100)}%. Cutting it by a tenth would save about{' '}
+                  <span className="num font-semibold text-ink">{formatKg(top.kg * 0.1)}</span> a month.
+                </p>
               )}
-            </div>
-          </div>
+            </section>
 
-          {/* Category Breakdown Bar Chart */}
-          <div className="bg-white border border-borderEco p-6 rounded-3xl shadow-sm">
-            <h3 className="text-lg font-bold mb-6 flex items-center space-x-2 text-slate-800">
-              <BarChart3 size={18} className="text-primary-500" />
-              <span>Category Comparison</span>
-            </h3>
-            <div className="h-80 w-full">
-              {categoryData.length > 0 ? (
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={categoryData}>
-                    <XAxis dataKey="category" stroke="#94a3b8" fontSize={10} tickLine={false} />
-                    <YAxis stroke="#94a3b8" fontSize={10} tickLine={false} />
-                    <Tooltip contentStyle={{ background: '#ffffff', border: '1px solid #E5F3E7', borderRadius: '12px', color: '#1C2B22', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }} />
-                    <Bar dataKey="value" radius={[8, 8, 0, 0]}>
-                      {categoryData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.fill} />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="h-full flex items-center justify-center text-slate-400 font-semibold">No emissions logged yet.</div>
-              )}
-            </div>
+            <section className="panel panel-pad">
+              <h2 className="text-lg font-semibold">Biggest sources</h2>
+              <p className="text-sm text-muted">Activities with the most CO₂e in the last 30 days</p>
+              <ol className="mt-4 divide-y divide-line/70">
+                {topActivities.map((a, i) => (
+                  <li key={a.type} className="flex items-center gap-3 py-2.5 text-sm">
+                    <span className="num w-5 text-muted">{i + 1}</span>
+                    <span className="flex-1 font-medium text-ink">{activityLabel(a.type)}</span>
+                    <span className="num font-semibold text-ink">{formatKg(a.kg)}</span>
+                    <span className="num w-12 text-right text-muted">{formatNumber((a.kg / monthTotal) * 100, 0)}%</span>
+                  </li>
+                ))}
+              </ol>
+            </section>
           </div>
-        </div>
-
-        {/* Analytics Insights */}
-        {categoryData.length > 0 && (
-          <div className="bg-gradient-to-r from-primary-600 to-secondary-500 text-white p-6 rounded-3xl flex items-start space-x-4 shadow-md">
-            <div className="p-3 bg-white/20 rounded-2xl">
-              <Sparkles size={24} />
-            </div>
-            <div>
-              <h4 className="font-extrabold text-lg">AI Carbon Insight</h4>
-              <p className="text-white/90 text-sm mt-1 leading-relaxed font-semibold">
-                Your highest emissions stem from {categoryData.sort((a,b) => b.value - a.value)[0]?.category} activities. 
-                Reducing outputs in this segment by just 10% next week will save approximately {(categoryData.sort((a,b) => b.value - a.value)[0]?.value * 0.1).toFixed(1)} kg of CO₂e! 
-                Check your Dashboard recommendations for quick actionable steps.
-              </p>
-            </div>
-          </div>
-        )}
-      </div>
+        </>
+      )}
     </>
   );
 };

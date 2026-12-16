@@ -1,255 +1,114 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import { Printer, FileBadge } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import api from '../services/api';
-import { toast } from 'react-toastify';
-import { Award, Printer, ShieldCheck, Sparkles, RefreshCw } from 'lucide-react';
-import BackButton from '../components/BackButton';
+import { useRewards } from '../context/RewardsContext';
+import { EmptyState, PageHeader, PageLoader } from '../components/ui';
+import { LOGO_URL } from '../components/Layout';
+import { formatKg, formatNumber } from '../lib/format';
+
+const PRINT_CSS = `
+@media print {
+  @page { size: A4 landscape; margin: 0; }
+  html, body { background: #fff !important; }
+  body * { visibility: hidden; }
+  #certificate, #certificate * { visibility: visible; }
+  #certificate {
+    position: fixed; inset: 0; margin: 0 !important; width: 100vw; height: 100vh; max-width: none !important;
+    border-radius: 0 !important; box-shadow: none !important;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+}`;
 
 const Certificate = () => {
   const { user } = useAuth();
-  const [loading, setLoading] = useState(true);
-  const [stats, setStats] = useState({
-    carbonTracked: 0,
-    carbonSaved: 0,
-    goalsCompletedCount: 0,
-    earnedBadgesCount: 0
-  });
-
-  const loadData = async () => {
-    setLoading(true);
-    try {
-      const [activitiesRes, goalsRes, badgesRes] = await Promise.all([
-        api.get('/api/activities'),
-        api.get('/api/goals'),
-        api.get('/api/badges')
-      ]);
-
-      let carbonTracked = 0;
-      let goalsCompletedCount = 0;
-      let earnedBadgesCount = 0;
-
-      if (activitiesRes.data.success) {
-        carbonTracked = activitiesRes.data.data.reduce((acc, item) => acc + (item.co2e || 0), 0);
-      }
-
-      if (goalsRes.data.success) {
-        goalsCompletedCount = goalsRes.data.data.filter(g => g.status === 'COMPLETED').length;
-      }
-
-      if (badgesRes.data.success) {
-        earnedBadgesCount = badgesRes.data.data.filter(b => b.awarded).length;
-      }
-
-      const carbonSaved = (goalsCompletedCount * 100) + (earnedBadgesCount * 50) + (carbonTracked > 0 ? 20 : 0);
-
-      setStats({
-        carbonTracked: parseFloat(carbonTracked.toFixed(2)),
-        carbonSaved: parseFloat(carbonSaved.toFixed(2)),
-        goalsCompletedCount,
-        earnedBadgesCount
-      });
-    } catch (err) {
-      toast.error('Failed to load carbon metrics for certificate');
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const { summary, refresh } = useRewards();
 
   useEffect(() => {
-    loadData();
-  }, []);
+    refresh();
+  }, [refresh]);
 
-  const handlePrint = () => {
-    window.print();
-  };
+  if (!summary) return <PageLoader />;
 
-  const verificationHash = user 
-    ? `CM-${user.id}-${Math.abs(user.username.split('').reduce((a, b) => ((a << 5) - a) + b.charCodeAt(0), 0)).toString(16).toUpperCase()}`
-    : 'CM-0000-0000';
-
-  let rankName = 'Eco-Novice';
-  if (stats.earnedBadgesCount >= 6) {
-    rankName = 'Forest Guardian';
-  } else if (stats.earnedBadgesCount >= 3) {
-    rankName = 'Planet Advocate';
-  }
+  const issued = new Date();
+  const certificateId = `CM-${String(user?.id ?? 0).padStart(5, '0')}-${issued.getFullYear()}${String(issued.getMonth() + 1).padStart(2, '0')}`;
+  const eligible = summary.activeDays >= 1;
 
   return (
     <>
-      <BackButton />
-      <div className="space-y-6">
-        {/* Control panel (no-print) */}
-        <div className="no-print bg-white border border-borderEco p-6 rounded-3xl flex flex-col sm:flex-row justify-between items-center gap-4 transition-colors duration-200 shadow-sm">
-          <div>
-            <h1 className="text-2xl font-extrabold flex items-center space-x-2 text-slate-800 uppercase">
-              <Award className="text-primary-500" />
-              <span>Sustainability Certificate</span>
-            </h1>
-            <p className="text-sm text-slate-550 font-semibold mt-1">
-              Generate and download your official environmental contribution pass.
-            </p>
-          </div>
-          <div className="flex space-x-3 w-full sm:w-auto">
-            <button
-              onClick={loadData}
-              disabled={loading}
-              className="flex-1 sm:flex-initial border border-slate-200 hover:bg-slate-50 p-3 rounded-xl transition flex items-center justify-center space-x-2 text-sm font-bold text-slate-700"
-            >
-              <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
-              <span>Sync Stats</span>
+      <style>{PRINT_CSS}</style>
+      <PageHeader
+        backTo="/dashboard"
+        title="Certificate"
+        description="A one-page summary of your climate action on CarbonMitra. Print it or save it as a PDF."
+        actions={
+          eligible && (
+            <button type="button" className="btn-primary" onClick={() => window.print()}>
+              <Printer size={16} /> Print or save PDF
             </button>
-            <button
-              onClick={handlePrint}
-              disabled={loading}
-              className="flex-1 sm:flex-initial bg-gradient-to-r from-primary-600 to-secondary-500 text-white font-bold px-6 py-3 rounded-xl shadow-md hover:scale-[1.02] transition flex items-center justify-center space-x-2 text-sm"
-            >
-              <Printer size={16} />
-              <span>Print / Save PDF</span>
-            </button>
-          </div>
+          )
+        }
+      />
+
+      {!eligible ? (
+        <div className="panel">
+          <EmptyState icon={FileBadge} title="Nothing to certify yet" action={<Link to="/log-activity" className="btn-primary">Log an activity</Link>}>
+            Your certificate fills in as you log activities and choose lower-carbon options.
+          </EmptyState>
         </div>
+      ) : (
+        <div className="overflow-x-auto pb-4">
+          <article
+            id="certificate"
+            className="relative mx-auto flex aspect-[1.414/1] min-w-[760px] max-w-[980px] flex-col overflow-hidden rounded-panel bg-white shadow-pop"
+          >
+            {/* Left band */}
+            <div className="absolute inset-y-0 left-0 w-[18px] bg-canopy" />
+            <div className="absolute inset-y-0 left-[18px] w-[4px] bg-turmeric" />
 
-        {loading ? (
-          <div className="flex items-center justify-center py-32">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-500"></div>
-          </div>
-        ) : (
-          /* Certificate Paper Container */
-          <div className="flex justify-center p-2 sm:p-4 overflow-x-auto">
-            <style dangerouslySetInnerHTML={{__html: `
-              @media print {
-                body * {
-                  visibility: hidden;
-                }
-                .print-certificate-container, .print-certificate-container * {
-                  visibility: visible;
-                }
-                .print-certificate-container {
-                  position: fixed;
-                  left: 50%;
-                  top: 50%;
-                  transform: translate(-50%, -50%) scale(1.0);
-                  width: 297mm;
-                  height: 210mm;
-                  margin: 0;
-                  padding: 30px;
-                  border: 15px double #2E7D32 !important;
-                  background-color: #ffffff !important;
-                  box-shadow: none !important;
-                  page-break-inside: avoid;
-                  color: #1C2B22 !important;
-                  -webkit-print-color-adjust: exact;
-                  print-color-adjust: exact;
-                }
-                @page {
-                  size: landscape;
-                  margin: 0;
-                }
-              }
-            `}} />
+            <div className="flex flex-1 flex-col px-[72px] py-[52px]">
+              <header className="flex items-center justify-between">
+                <span className="flex items-center gap-2.5">
+                  <img src={LOGO_URL} alt="" className="h-8 w-8" />
+                  <span className="font-display text-xl font-semibold text-ink">CarbonMitra</span>
+                </span>
+                <span className="num text-xs text-muted">{certificateId}</span>
+              </header>
 
-            {/* Actual Certificate Paper */}
-            <div className="print-certificate-container w-full max-w-[850px] aspect-[1.414/1] bg-white border-[12px] border-double border-emerald-700/60 p-8 sm:p-12 flex flex-col justify-between relative shadow-xl transition-colors duration-200">
-              {/* Watermark shape */}
-              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[350px] h-[350px] border-[40px] border-emerald-500/5 rounded-full pointer-events-none flex items-center justify-center">
-                <span className="text-7xl opacity-5">🌱</span>
-              </div>
-
-              {/* Corner Ornamental Accents */}
-              <div className="absolute top-2 left-2 border-t-2 border-l-2 border-emerald-700/40 w-8 h-8"></div>
-              <div className="absolute top-2 right-2 border-t-2 border-r-2 border-emerald-700/40 w-8 h-8"></div>
-              <div className="absolute bottom-2 left-2 border-b-2 border-l-2 border-emerald-700/40 w-8 h-8"></div>
-              <div className="absolute bottom-2 right-2 border-b-2 border-r-2 border-emerald-700/40 w-8 h-8"></div>
-
-              {/* Top Branding Section */}
-              <div className="text-center space-y-1">
-                <div className="flex justify-center items-center space-x-1.5 text-emerald-600">
-                  <img 
-                    src="https://res.cloudinary.com/dngurjsdw/image/upload/v1783233674/carbon_tracker_ojorhq.png" 
-                    alt="CarbonMitra Logo" 
-                    className="h-6 w-auto object-contain" 
-                  />
-                  <span className="font-extrabold text-sm uppercase tracking-widest">CarbonMitra Global</span>
-                </div>
-                <h2 className="text-2xl sm:text-3xl font-serif font-extrabold text-slate-800 tracking-tight">
-                  Certificate of Environmental Contribution
-                </h2>
-                <div className="w-32 h-0.5 bg-gradient-to-r from-transparent via-emerald-600 to-transparent mx-auto mt-2"></div>
-              </div>
-
-              {/* Awardee Presentation Section */}
-              <div className="text-center space-y-4 my-6">
-                <p className="text-xs sm:text-sm font-serif italic text-slate-400">
-                  This official award of sustainability is proudly presented to
-                </p>
-                
-                <div>
-                  <h3 className="text-3xl sm:text-4xl font-extrabold text-emerald-650 font-serif tracking-wide underline decoration-dotted decoration-emerald-500/40 decoration-2 underline-offset-8">
-                    {user?.username}
-                  </h3>
-                </div>
-
-                <p className="text-xs sm:text-sm text-slate-600 max-w-lg mx-auto leading-relaxed font-semibold">
-                  for outstanding commitment to environmental advocacy. Through active monitoring and carbon footprint logging on CarbonMitra, this citizen has logged and managed their emissions, contributing directly to a cleaner, pollution-free future.
+              <div className="mt-auto">
+                <p className="text-sm text-muted">Certificate of climate action</p>
+                <h2 className="mt-2 font-display text-[54px] font-semibold leading-[1.05] text-ink">{user?.username}</h2>
+                <p className="mt-5 max-w-[620px] text-[17px] leading-relaxed text-body">
+                  has tracked their carbon footprint on {formatNumber(summary.activeDays, 0)} {summary.activeDays === 1 ? 'day' : 'days'} and avoided{' '}
+                  <strong className="text-ink">{formatKg(summary.carbonAvoidedKg)} of CO₂e</strong> by choosing lower-carbon ways to travel, eat
+                  and power their home.
                 </p>
               </div>
 
-              {/* Metrics Breakdown Grid */}
-              <div className="grid grid-cols-3 gap-4 border-y border-slate-100 py-4 text-center">
-                <div>
-                  <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Carbon Logged</p>
-                  <p className="text-lg sm:text-xl font-extrabold text-slate-800 mt-0.5">
-                    {stats.carbonTracked} <span className="text-xs font-semibold">kg CO₂e</span>
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Estimated Offset</p>
-                  <p className="text-lg sm:text-xl font-extrabold text-emerald-600 mt-0.5">
-                    {stats.carbonSaved} <span className="text-xs font-semibold">kg CO₂e</span>
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Sustainability Level</p>
-                  <p className="text-sm sm:text-base font-extrabold text-primary-600 mt-1 flex items-center justify-center font-serif">
-                    <Sparkles size={12} className="mr-1" />
-                    {rankName}
-                  </p>
-                </div>
-              </div>
-
-              {/* Bottom Verification Section & Signatures */}
-              <div className="flex justify-between items-end mt-4">
-                <div className="space-y-1">
-                  <div className="flex items-center space-x-1 text-slate-400">
-                    <ShieldCheck size={14} className="text-emerald-500" />
-                    <span className="text-[9px] uppercase font-bold tracking-wider">Verification Pass</span>
+              <dl className="mt-10 grid grid-cols-4 border-y border-line">
+                {[
+                  ['Days logged', formatNumber(summary.activeDays, 0)],
+                  ['CO₂e avoided', formatKg(summary.carbonAvoidedKg)],
+                  ['Badges earned', `${summary.badgesEarned} of ${summary.badgesTotal}`],
+                  ['Level', summary.levelName],
+                ].map(([label, value], i) => (
+                  <div key={label} className={`py-4 ${i > 0 ? 'border-l border-line pl-5' : ''}`}>
+                    <dt className="text-xs text-muted">{label}</dt>
+                    <dd className="num mt-1 font-display text-xl font-semibold text-ink">{value}</dd>
                   </div>
-                  <p className="text-[10px] font-mono text-slate-600 bg-slate-50 border border-slate-100 px-2 py-0.5 rounded-lg select-all">
-                    {verificationHash}
-                  </p>
-                </div>
+                ))}
+              </dl>
 
-                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full border-4 border-emerald-600/30 flex items-center justify-center relative overflow-hidden bg-gradient-to-br from-emerald-50 to-teal-100">
-                  <div className="text-center flex flex-col items-center">
-                    <span className="text-lg sm:text-xl">🌿</span>
-                    <span className="text-[7px] font-black uppercase text-emerald-700 tracking-tighter">Carbon Seal</span>
-                  </div>
-                  <div className="absolute inset-0 border border-emerald-500/10 rounded-full animate-pulse"></div>
-                </div>
-
-                <div className="text-center w-36">
-                  <div className="font-serif italic text-emerald-600 text-sm select-none">
-                    Committee Board
-                  </div>
-                  <div className="w-full h-px bg-slate-200 my-1"></div>
-                  <p className="text-[8px] uppercase tracking-widest text-slate-400">CarbonMitra Global</p>
-                </div>
-              </div>
+              <footer className="mt-auto flex items-end justify-between pt-8 text-xs text-muted">
+                <p>
+                  Issued {issued.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}
+                </p>
+                <p className="max-w-[360px] text-right">Based on activities logged by the recipient. CO₂e avoided is measured against a petrol car, a meat-based meal or grid electricity.</p>
+              </footer>
             </div>
-          </div>
-        )}
-      </div>
+          </article>
+        </div>
+      )}
     </>
   );
 };

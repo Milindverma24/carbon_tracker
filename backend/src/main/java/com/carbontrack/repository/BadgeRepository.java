@@ -12,4 +12,5 @@ import java.util.Optional;
 public interface BadgeRepository extends JpaRepository<Badge, Long> {
     Optional<Badge> findByName(String name);
     List<Badge> findByTriggerType(BadgeTriggerType triggerType);
+    List<Badge> findAllByOrderBySortOrderAscIdAsc();
 }

@@ -1,59 +1,58 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-  content: [
-    "./index.html",
-    "./src/**/*.{js,ts,jsx,tsx}",
-  ],
-  darkMode: 'class',
+  content: ['./index.html', './src/**/*.{js,jsx}'],
   theme: {
     extend: {
       colors: {
-        primary: {
-          50: '#f1f8f2',
-          100: '#ddeedc',
-          200: '#bedcbe',
-          300: '#94c295',
-          400: '#64a165',
-          500: '#2E7D32', // Forest Green
-          600: '#246227',
-          700: '#1d4f20',
-          800: '#19411b',
-          900: '#153517',
-          950: '#0a1d0b',
+        canopy: {
+          DEFAULT: '#163A2E',
+          50: '#EEF4F1',
+          100: '#D7E5DE',
+          200: '#AFCBBD',
+          300: '#7FA996',
+          400: '#4F8570',
+          500: '#2C6350',
+          600: '#1F4D3D',
+          700: '#163A2E',
+          800: '#102B22',
+          900: '#0B1F18',
         },
-        secondary: {
-          50: '#f4faf4',
-          100: '#e5f3e7',
-          200: '#cae7cd',
-          300: '#a1d4a6',
-          400: '#70b977',
-          500: '#4CAF50', // Leaf Green
-          600: '#3b8e3f',
-          700: '#317235',
-          800: '#2a5b2d',
-          950: '#123014',
+        mist: '#F3F6F4',
+        line: '#DCE3DF',
+        ink: '#14231C',
+        body: '#3B4A43',
+        muted: '#6B7A73',
+        leaf: { DEFAULT: '#2F8F5B', soft: '#E4F2EA' },
+        turmeric: { DEFAULT: '#E3A21A', soft: '#FDF3DC', deep: '#8A5A00' },
+        danger: { DEFAULT: '#B42318', soft: '#FDECEA' },
+        cat: {
+          transport: '#3A6EA5',
+          electricity: '#C8732B',
+          food: '#3F8F5A',
+          shopping: '#8A5A9E',
         },
-        accent: {
-          50: '#f7fcf8',
-          100: '#eaf7ec',
-          200: '#d1edd6',
-          300: '#addcb5',
-          400: '#81C784', // Nature Green
-          500: '#61af65',
-          900: '#1a371c',
-        },
-        skyEco: '#DFF5FF',
-        bgEco: '#F8FCF8',
-        cardEco: '#FFFFFF',
-        borderEco: '#E5F3E7',
-        textEco: '#1C2B22',
-        successEco: '#43A047',
-        highlightEco: '#00C853',
       },
       fontFamily: {
-        sans: ['Inter', 'sans-serif'],
+        display: ['"Anek Latin"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        sans: ['"Hanken Grotesk"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+      },
+      borderRadius: {
+        panel: '10px',
+      },
+      boxShadow: {
+        pop: '0 12px 32px -12px rgba(20, 35, 28, 0.28)',
+      },
+      keyframes: {
+        'fade-in': { from: { opacity: 0, transform: 'translateY(4px)' }, to: { opacity: 1, transform: 'none' } },
+        drift: { from: { transform: 'scale(1)' }, to: { transform: 'scale(1.08) translate3d(-1%, -1%, 0)' } },
+        fill: { from: { width: '0%' }, to: { width: '100%' } },
+      },
+      animation: {
+        'fade-in': 'fade-in 160ms ease-out',
+        drift: 'drift 22s ease-in-out infinite alternate',
+        fill: 'fill 6s linear forwards',
       },
     },
   },
   plugins: [],
-}
+};

@@ -1,302 +1,291 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import api from '../services/api';
 import { toast } from 'react-toastify';
-import { Target, PlusCircle, Trash2, Calendar, Sparkles, CheckCircle2, AlertCircle } from 'lucide-react';
-import BackButton from '../components/BackButton';
+import { Target, Trash2, CheckCircle2, CircleAlert, TrendingUp } from 'lucide-react';
+import api, { getErrorMessage } from '../services/api';
+import { useRewards } from '../context/RewardsContext';
+import { ConfirmDialog, EmptyState, ErrorState, Field, PageHeader, ProgressBar, Spinner } from '../components/ui';
+import { formatDate, formatKg, formatNumber } from '../lib/format';
 
-const Goals = () => {
-  const [goals, setGoals] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-  const [selectedGoalDetails, setSelectedGoalDetails] = useState({});
-  const { register, handleSubmit, reset, formState: { errors } } = useForm({
-    defaultValues: {
-      targetReduction: 20,
-      periodDays: 14,
-      startDate: new Date().toISOString().split('T')[0]
-    }
+const PRESETS = [
+  { label: '1 week', days: 7, target: 10 },
+  { label: '2 weeks', days: 14, target: 20 },
+  { label: '1 month', days: 30, target: 45 },
+];
+
+const STATUS = {
+  ACTIVE: { label: 'In progress', className: 'bg-canopy-50 text-canopy-700' },
+  COMPLETED: { label: 'Completed', className: 'bg-leaf-soft text-leaf' },
+  FAILED: { label: 'Missed', className: 'bg-mist text-muted' },
+};
+
+function GoalForm({ onCreated, activeCount }) {
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const { register, handleSubmit, reset, setValue, formState: { errors, isSubmitting } } = useForm({
+    defaultValues: { targetReduction: 20, periodDays: 14, startDate: today },
   });
-
-  const fetchGoals = async () => {
-    try {
-      const response = await api.get('/api/goals');
-      if (response.data.success) {
-        const goalList = response.data.data;
-        setGoals(goalList);
-        goalList.forEach(goal => {
-          if (goal.status === 'ACTIVE') {
-            fetchGoalDetails(goal.id);
-          }
-        });
-      }
-    } catch (error) {
-      toast.error('Failed to load goals');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchGoalDetails = async (id) => {
-    try {
-      const [progressRes, predictionRes] = await Promise.all([
-        api.get(`/api/goals/${id}/progress`),
-        api.get(`/api/goals/${id}/prediction`)
-      ]);
-      if (progressRes.data.success && predictionRes.data.success) {
-        setSelectedGoalDetails(prev => ({
-          ...prev,
-          [id]: {
-            progress: progressRes.data.data,
-            prediction: predictionRes.data.data
-          }
-        }));
-      }
-    } catch (err) {
-      console.error(`Failed to load details for goal ${id}`, err);
-    }
-  };
-
-  useEffect(() => {
-    fetchGoals();
-  }, []);
+  const limitReached = activeCount >= 3;
 
   const onSubmit = async (data) => {
-    setSubmitting(true);
     try {
-      const payload = {
+      await api.post('/api/goals', {
         targetReduction: parseFloat(data.targetReduction),
-        periodDays: parseInt(data.periodDays),
-        startDate: data.startDate
-      };
-      const response = await api.post('/api/goals', payload);
-      if (response.data.success) {
-        toast.success('Reduction goal set successfully');
-        reset();
-        fetchGoals();
-      }
-    } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to set goal');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleDelete = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this goal?')) return;
-    try {
-      const response = await api.delete(`/api/goals/${id}`);
-      if (response.data.success) {
-        toast.success('Goal deleted successfully');
-        fetchGoals();
-      }
-    } catch (error) {
-      toast.error('Failed to delete goal');
+        periodDays: parseInt(data.periodDays, 10),
+        startDate: data.startDate,
+      });
+      toast.success('Goal created');
+      reset({ targetReduction: 20, periodDays: 14, startDate: today });
+      onCreated();
+    } catch (err) {
+      toast.error(getErrorMessage(err, "We couldn't create this goal."));
     }
   };
 
   return (
-    <>
-      <BackButton />
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Create Goal Form */}
-        <div className="lg:col-span-1 bg-white border border-borderEco p-6 rounded-3xl h-fit shadow-sm">
-          <h2 className="text-xl font-extrabold mb-6 flex items-center space-x-2 text-slate-800">
-            <PlusCircle size={20} className="text-primary-500" />
-            <span>Set Reduction Goal</span>
-          </h2>
+    <form onSubmit={handleSubmit(onSubmit)} className="panel panel-pad h-fit space-y-4" noValidate>
+      <div>
+        <h2 className="text-lg font-semibold">New goal</h2>
+        <p className="mt-1 text-sm text-muted">Pick how much CO₂e to save and over how long.</p>
+      </div>
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
-                Target CO₂ Reduction (kg)
-              </label>
-              <input
-                type="number"
-                step="any"
-                {...register('targetReduction', { 
-                  required: 'Target reduction is required',
-                  min: { value: 0.1, message: 'Target reduction must be at least 0.1 kg' }
-                })}
-                className={`w-full px-4 py-2.5 rounded-xl border bg-bgEco border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 text-textEco ${errors.targetReduction ? 'border-red-500' : ''}`}
-              />
-              {errors.targetReduction && (
-                <span className="text-xs text-red-500 mt-1 block">{errors.targetReduction.message}</span>
-              )}
-            </div>
+      <div className="flex flex-wrap gap-2">
+        {PRESETS.map((p) => (
+          <button
+            key={p.label}
+            type="button"
+            className="rounded-full border border-line px-3 py-1 text-[13px] font-semibold text-body hover:border-canopy-300"
+            onClick={() => {
+              setValue('periodDays', p.days);
+              setValue('targetReduction', p.target);
+            }}
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
 
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
-                Duration Period (Days)
-              </label>
-              <input
-                type="number"
-                {...register('periodDays', { 
-                  required: 'Period days is required',
-                  min: { value: 1, message: 'Period must be at least 1 day' }
-                })}
-                className={`w-full px-4 py-2.5 rounded-xl border bg-bgEco border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 text-textEco ${errors.periodDays ? 'border-red-500' : ''}`}
-              />
-              {errors.periodDays && (
-                <span className="text-xs text-red-500 mt-1 block">{errors.periodDays.message}</span>
-              )}
-            </div>
+      <Field label="Save (kg CO₂e)" htmlFor="targetReduction" error={errors.targetReduction?.message}>
+        <input
+          id="targetReduction"
+          type="number"
+          step="any"
+          inputMode="decimal"
+          className={`input num ${errors.targetReduction ? 'input-invalid' : ''}`}
+          {...register('targetReduction', {
+            required: 'Enter a target',
+            min: { value: 1, message: 'Use a target of at least 1 kg' },
+            max: { value: 5000, message: 'That target is too large for one goal' },
+          })}
+        />
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Over (days)" htmlFor="periodDays" error={errors.periodDays?.message}>
+          <input
+            id="periodDays"
+            type="number"
+            inputMode="numeric"
+            className={`input num ${errors.periodDays ? 'input-invalid' : ''}`}
+            {...register('periodDays', {
+              required: 'Enter a number of days',
+              min: { value: 1, message: 'At least 1 day' },
+              max: { value: 365, message: 'Up to 365 days' },
+            })}
+          />
+        </Field>
+        <Field label="Starting" htmlFor="startDate" error={errors.startDate?.message}>
+          <input id="startDate" type="date" min={today} className="input" {...register('startDate', { required: 'Pick a start date', validate: (v) => v >= today || "Goals can't start in the past" })} />
+        </Field>
+      </div>
 
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
-                Start Date
-              </label>
-              <input
-                type="date"
-                {...register('startDate', { required: 'Start date is required' })}
-                className={`w-full px-4 py-2.5 rounded-xl border bg-bgEco border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 text-textEco ${errors.startDate ? 'border-red-500' : ''}`}
-              />
-              {errors.startDate && (
-                <span className="text-xs text-red-500 mt-1 block">{errors.startDate.message}</span>
-              )}
-            </div>
+      <p className="rounded-lg bg-mist px-3.5 py-3 text-[13px] leading-relaxed text-body">
+        Savings are measured against a typical day of 15 kg CO₂e, on the days you log. A day where you log 9 kg counts as 6 kg saved. The goal
+        completes as soon as you reach the target.
+      </p>
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full bg-gradient-to-r from-primary-600 to-secondary-500 text-white font-bold py-3 rounded-xl shadow-md hover:scale-[1.02] active:scale-98 transition duration-200 flex items-center justify-center space-x-2"
-            >
-              <span>{submitting ? 'Setting Goal...' : 'Establish Goal'}</span>
-            </button>
-          </form>
+      <button type="submit" className="btn-primary w-full" disabled={isSubmitting || limitReached}>
+        {isSubmitting && <Spinner size={14} className="border-white/40 border-t-white" />}
+        Create goal
+      </button>
+      {limitReached && <p className="field-hint">You can have up to 3 goals in progress at once.</p>}
+    </form>
+  );
+}
+
+function GoalCard({ goal, details, onDelete }) {
+  const progress = details?.progress;
+  const prediction = details?.prediction;
+  const status = STATUS[goal.status] ?? STATUS.ACTIVE;
+  const end = new Date(goal.startDate);
+  end.setDate(end.getDate() + goal.periodDays - 1);
+
+  return (
+    <article className="panel panel-pad">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h3 className="font-sans text-base font-semibold text-ink">Save {formatKg(goal.targetReduction)}</h3>
+          <p className="text-[13px] text-muted">
+            {formatDate(goal.startDate, { day: 'numeric', month: 'short' })} to {formatDate(end)}, {goal.periodDays} days
+          </p>
         </div>
+        <div className="flex items-center gap-1">
+          <span className={`chip ${status.className}`}>{status.label}</span>
+          <button type="button" onClick={() => onDelete(goal)} className="rounded-md p-1.5 text-muted hover:bg-danger-soft hover:text-danger" aria-label="Delete goal">
+            <Trash2 size={15} />
+          </button>
+        </div>
+      </div>
 
-        {/* Goal Progress History */}
-        <div className="lg:col-span-2 space-y-6">
-          {loading ? (
-            <div className="bg-white border border-borderEco p-8 rounded-3xl flex items-center justify-center shadow-sm">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500"></div>
+      {goal.status === 'ACTIVE' && !progress && (
+        <div className="mt-5 flex justify-center">
+          <Spinner />
+        </div>
+      )}
+
+      {goal.status === 'ACTIVE' && progress && (
+        <>
+          <div className="mt-5 flex items-baseline justify-between">
+            <p className="num font-display text-2xl font-semibold text-ink">
+              {formatKg(progress.carbonSaved)} <span className="text-base font-medium text-muted">of {formatKg(goal.targetReduction)}</span>
+            </p>
+            <p className="num text-sm font-semibold text-leaf">{Math.round(progress.percentComplete)}%</p>
+          </div>
+          <div className="mt-2">
+            <ProgressBar value={progress.percentComplete} tone="leaf" label="Goal progress" />
+          </div>
+          <dl className="mt-4 grid grid-cols-3 gap-3 text-sm">
+            <div>
+              <dt className="text-muted">Typical days</dt>
+              <dd className="num font-semibold text-ink">{formatKg(progress.baselineEmissions)}</dd>
             </div>
-          ) : goals.length > 0 ? (
-            goals.map((goal) => {
-              const details = selectedGoalDetails[goal.id];
-              const progress = details?.progress;
-              const prediction = details?.prediction;
+            <div>
+              <dt className="text-muted">You logged</dt>
+              <dd className="num font-semibold text-ink">{formatKg(progress.actualEmissions)}</dd>
+            </div>
+            <div>
+              <dt className="text-muted">Days left</dt>
+              <dd className="num font-semibold text-ink">{progress.daysRemaining}</dd>
+            </div>
+          </dl>
+          {prediction && (
+            <div className={`mt-4 flex gap-2.5 rounded-lg px-3.5 py-3 text-[13px] ${prediction.onTrack ? 'bg-leaf-soft text-[#1F5E3C]' : 'bg-turmeric-soft text-turmeric-deep'}`}>
+              {prediction.onTrack ? <TrendingUp size={16} className="mt-0.5 shrink-0" /> : <CircleAlert size={16} className="mt-0.5 shrink-0" />}
+              <p>
+                {prediction.onTrack
+                  ? `On track. You're saving about ${formatNumber(prediction.currentDailySavingRate)} kg a day${prediction.estimatedCompletionDate ? `, so you should reach the target around ${formatDate(prediction.estimatedCompletionDate, { day: 'numeric', month: 'short' })}` : ''
+                  }.`
+                  : `Behind for now. You need about ${formatNumber(prediction.dailySavingRateNeeded)} kg a day from here; you're averaging ${formatNumber(prediction.currentDailySavingRate)} kg. Log a few lower-carbon days to catch up.`}
+              </p>
+            </div>
+          )}
+        </>
+      )}
 
-              return (
-                <div key={goal.id} className="bg-white border border-borderEco p-6 rounded-3xl relative overflow-hidden shadow-sm hover:shadow-md transition">
-                  {/* Goal Header */}
-                  <div className="flex justify-between items-start mb-4">
-                    <div className="flex items-center space-x-3">
-                      <div className={`p-2.5 rounded-xl ${goal.status === 'ACTIVE' ? 'bg-primary-50 text-primary-600 border border-primary-100' : goal.status === 'COMPLETED' ? 'bg-emerald-50 text-emerald-600 border border-emerald-100' : 'bg-red-50 text-red-600 border border-red-100'}`}>
-                        <Target size={20} />
-                      </div>
-                      <div>
-                        <h3 className="font-extrabold text-slate-800">
-                          Carbon reduction target: {goal.targetReduction} kg CO₂
-                        </h3>
-                        <p className="text-xs text-slate-400 font-semibold flex items-center mt-0.5">
-                          <Calendar size={12} className="mr-1" />
-                          Started on {new Date(goal.startDate).toLocaleDateString()} ({goal.periodDays} days)
-                        </p>
-                      </div>
-                    </div>
+      {goal.status === 'COMPLETED' && (
+        <p className="mt-4 flex items-center gap-2 text-sm text-leaf">
+          <CheckCircle2 size={16} /> Target reached. 100 points added.
+        </p>
+      )}
+      {goal.status === 'FAILED' && <p className="mt-4 text-sm text-muted">The period ended before the target was reached. A shorter goal can be easier to hit.</p>}
+    </article>
+  );
+}
 
-                    <div className="flex items-center space-x-2">
-                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider
-                        ${goal.status === 'ACTIVE' ? 'bg-primary-50 text-primary-600' :
-                          goal.status === 'COMPLETED' ? 'bg-emerald-50 text-emerald-600' :
-                          'bg-red-50 text-red-600'}
-                      `}>
-                        {goal.status}
-                      </span>
-                      <button
-                        onClick={() => handleDelete(goal.id)}
-                        className="text-slate-400 hover:text-red-500 p-1 rounded-lg transition"
-                        title="Delete goal"
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
-                  </div>
+const Goals = () => {
+  const { refresh } = useRewards();
+  const [goals, setGoals] = useState(null);
+  const [details, setDetails] = useState({});
+  const [error, setError] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
-                  {/* Progress Details if ACTIVE */}
-                  {goal.status === 'ACTIVE' && progress && (
-                    <div className="space-y-4 mt-2">
-                      {/* Progress Bar */}
-                      <div>
-                        <div className="flex justify-between text-xs font-bold mb-1">
-                          <span className="text-slate-500">Completion</span>
-                          <span className="text-primary-600">{progress.percentComplete.toFixed(1)}%</span>
-                        </div>
-                        <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
-                          <div className="bg-primary-500 h-full rounded-full transition-all duration-300" style={{ width: `${progress.percentComplete}%` }}></div>
-                        </div>
-                      </div>
+  const load = useCallback(async () => {
+    try {
+      const res = await api.get('/api/goals');
+      const list = res.data?.data ?? [];
+      setGoals(list);
+      setError(false);
+      list
+        .filter((g) => g.status === 'ACTIVE')
+        .forEach(async (g) => {
+          try {
+            const [p, pr] = await Promise.all([api.get(`/api/goals/${g.id}/progress`), api.get(`/api/goals/${g.id}/prediction`)]);
+            setDetails((prev) => ({ ...prev, [g.id]: { progress: p.data?.data, prediction: pr.data?.data } }));
+          } catch {
+            /* the card shows without details */
+          }
+        });
+    } catch {
+      setError(true);
+    }
+  }, []);
 
-                      {/* Stats Metrics Grid */}
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 py-2 border-t border-b border-slate-100 text-xs font-semibold">
-                        <div>
-                          <span className="text-slate-400 block">Baseline Emissions</span>
-                          <span className="font-extrabold text-slate-800 mt-0.5 block">{progress.baselineEmissions.toFixed(1)} kg</span>
-                        </div>
-                        <div>
-                          <span className="text-slate-400 block">Actual Emissions</span>
-                          <span className="font-extrabold text-slate-800 mt-0.5 block">{progress.actualEmissions.toFixed(1)} kg</span>
-                        </div>
-                        <div>
-                          <span className="text-slate-400 block">Total Carbon Saved</span>
-                          <span className="font-extrabold text-primary-600 mt-0.5 block">{progress.carbonSaved.toFixed(1)} kg</span>
-                        </div>
-                        <div>
-                          <span className="text-slate-400 block">Days Remaining</span>
-                          <span className="font-extrabold text-slate-800 mt-0.5 block">{progress.daysRemaining} days</span>
-                        </div>
-                      </div>
+  useEffect(() => {
+    load();
+  }, [load]);
 
-                      {/* Completion Prediction Insights */}
-                      {prediction && (
-                        <div className="p-3 bg-slate-50 border border-slate-100 rounded-2xl flex items-start space-x-3 text-xs leading-relaxed font-semibold">
-                          {prediction.onTrack ? (
-                            <CheckCircle2 size={16} className="text-primary-500 mt-0.5 flex-shrink-0" />
-                          ) : (
-                            <AlertCircle size={16} className="text-amber-500 mt-0.5 flex-shrink-0" />
-                          )}
-                          <div className="space-y-1">
-                            <p className="font-extrabold text-slate-700">
-                              Prediction Engine: {prediction.onTrack ? 'On Track to Succeed!' : 'Behind Schedule'}
-                            </p>
-                            <p className="text-slate-500 font-medium">
-                              {prediction.onTrack 
-                                ? `At your current savings rate of ${prediction.currentDailySavingRate.toFixed(2)} kg/day, you are on track. Estimated completion: ${prediction.estimatedCompletionDate ? new Date(prediction.estimatedCompletionDate).toLocaleDateString() : 'N/A'}`
-                                : `You need to save ${prediction.dailySavingRateNeeded.toFixed(2)} kg/day. Current rate is ${prediction.currentDailySavingRate.toFixed(2)} kg/day. Adjust daily choices to get back on track.`}
-                            </p>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
+  const confirmDelete = async () => {
+    setDeleting(true);
+    try {
+      await api.delete(`/api/goals/${pendingDelete.id}`);
+      toast.success('Goal deleted');
+      setPendingDelete(null);
+      load();
+      refresh();
+    } catch (err) {
+      toast.error(getErrorMessage(err, "We couldn't delete this goal."));
+    } finally {
+      setDeleting(false);
+    }
+  };
 
-                  {goal.status === 'COMPLETED' && (
-                    <div className="mt-2 text-xs flex items-center space-x-2 text-emerald-650 bg-emerald-50 border border-emerald-100 p-3 rounded-xl font-bold">
-                      <Sparkles size={16} />
-                      <span>Fantastic! You successfully reduced emissions and met this sustainability goal! Badge awarded.</span>
-                    </div>
-                  )}
+  const active = goals?.filter((g) => g.status === 'ACTIVE') ?? [];
+  const past = goals?.filter((g) => g.status !== 'ACTIVE') ?? [];
 
-                  {goal.status === 'FAILED' && (
-                    <div className="mt-2 text-xs flex items-center space-x-2 text-red-700 bg-red-50 border border-red-100 p-3 rounded-xl font-bold">
-                      <AlertCircle size={16} />
-                      <span>Goal period has ended without hitting target. Don't worry, reset and try again!</span>
-                    </div>
-                  )}
-                </div>
-              );
-            })
+  return (
+    <>
+      <PageHeader backTo="/dashboard" title="Goals" description="Set a reduction target and see whether you're on track to hit it." />
+      <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
+        <GoalForm onCreated={load} activeCount={active.length} />
+        <div className="space-y-4">
+          {error ? (
+            <ErrorState message="We couldn't load your goals." onRetry={load} />
+          ) : goals === null ? (
+            <div className="panel flex justify-center py-16">
+              <Spinner />
+            </div>
+          ) : goals.length === 0 ? (
+            <div className="panel">
+              <EmptyState icon={Target} title="No goals yet">
+                Start with a one-week goal. It's short enough to stay motivated and long enough to see a pattern.
+              </EmptyState>
+            </div>
           ) : (
-            <div className="bg-white border border-borderEco p-12 rounded-3xl text-center text-slate-400 shadow-sm">
-              <Target size={36} className="mx-auto text-slate-300 mb-2" />
-              <p className="font-extrabold text-slate-500">No goals set yet</p>
-              <p className="text-xs text-slate-400 mt-1">Configure carbon reduction goals on the left panel to challenge yourself.</p>
-            </div>
+            <>
+              {active.map((g) => (
+                <GoalCard key={g.id} goal={g} details={details[g.id]} onDelete={setPendingDelete} />
+              ))}
+              {past.length > 0 && (
+                <>
+                  <h2 className="pt-4 font-sans text-sm font-semibold text-muted">Past goals</h2>
+                  {past.map((g) => (
+                    <GoalCard key={g.id} goal={g} onDelete={setPendingDelete} />
+                  ))}
+                </>
+              )}
+            </>
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        open={!!pendingDelete}
+        title="Delete this goal?"
+        message={pendingDelete?.status === 'COMPLETED' ? 'The 100 points from completing it will be removed.' : "Your logged activities won't be affected."}
+        busy={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setPendingDelete(null)}
+      />
     </>
   );
 };

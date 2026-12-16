@@ -44,4 +44,13 @@ public class User {
 
     @Column(name = "profile_picture", columnDefinition = "TEXT")
     private String profilePicture;
+
+    /** Reminder, weekly digest and badge emails. Password reset emails are always sent. */
+    @Column(name = "email_notifications", nullable = false)
+    @Builder.Default
+    private Boolean emailNotifications = true;
+
+    public boolean wantsEmailNotifications() {
+        return emailNotifications == null || emailNotifications;
+    }
 }
