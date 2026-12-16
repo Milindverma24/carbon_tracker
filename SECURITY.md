@@ -70,6 +70,7 @@ The frontend is served by Vercel with these headers (see `frontend/vercel.json`)
   - Scripts only from the site itself and the pinned Leaflet build on unpkg, which is also checked with Subresource Integrity.
   - API calls only to the backend, OpenStreetMap's geocoder and the OSRM router.
   - No plugins, no framing, and forms only to the site itself.
+  - `vercel.live` (plus `vercel.com`, `assets.vercel.com` and Vercel's Pusher socket) is allowed so the Vercel toolbar can load. These are the origins [Vercel documents](https://vercel.com/docs/vercel-toolbar/managing-toolbar). If the toolbar is turned off in the project settings, remove them.
 - `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Cross-Origin-Opener-Policy: same-origin`
 - A `Permissions-Policy` that allows the camera only for profile photos, and blocks the microphone, location and payment features.
 
