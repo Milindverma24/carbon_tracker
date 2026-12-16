@@ -59,9 +59,12 @@ public class AIAssistantController {
     @PostMapping("/chat")
     @Operation(summary = "Chat with the AI Eco-Assistant")
     public ResponseEntity<ApiResponse<Map<String, String>>> chat(@Valid @RequestBody AIChatRequest request,
-                                                                 @AuthenticationPrincipal UserPrincipal principal) {
-        // Each reply costs Cohere quota (a trial key allows 1,000 calls a month)
+                                                                 @AuthenticationPrincipal UserPrincipal principal,
+                                                                 jakarta.servlet.http.HttpServletRequest httpRequest) {
+        // Each reply costs Cohere quota (a trial key allows 1,000 calls a month).
+        // Per IP as well, so opening several demo accounts doesn't multiply the allowance.
         rateLimiter.check("ai-user", principal != null ? String.valueOf(principal.getId()) : "anonymous", 30, Duration.ofMinutes(10));
+        rateLimiter.check("ai-ip", httpRequest.getRemoteAddr(), 60, Duration.ofMinutes(10));
         if (cohereApiKey == null || cohereApiKey.isBlank() || "your_cohere_api_key_here".equals(cohereApiKey)) {
             log.warn("AI chat requested but COHERE_API_KEY is not configured");
             return reply("The assistant isn't available right now. You can still log activities and see tips on your dashboard.", false);

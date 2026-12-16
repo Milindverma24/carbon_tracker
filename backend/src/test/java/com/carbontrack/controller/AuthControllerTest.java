@@ -41,6 +41,9 @@ public class AuthControllerTest {
     @MockitoBean
     private com.carbontrack.security.RateLimiter rateLimiter;
 
+    @MockitoBean
+    private com.carbontrack.service.DemoAccountService demoAccountService;
+
     // Security Mocks required to initialize WebSecurityConfigurerAdapter/SecurityFilterChain
     @MockitoBean
     private JwtAuthenticationFilter jwtAuthenticationFilter;

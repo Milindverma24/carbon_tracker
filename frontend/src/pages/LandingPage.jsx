@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { ChevronDown } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Wordmark } from '../components/Layout';
-import { Art, Backdrop, Photo, useMedia } from '../components/Media';
+import DemoButton from '../components/DemoButton';
+import { Art, Backdrop, Photo, levelArtSrc, responsive, useMedia } from '../components/Media';
 import useFactors from '../lib/useFactors';
 import { LEVELS, POINTS } from '../lib/rewards';
 import { formatNumber } from '../lib/format';
@@ -197,29 +198,44 @@ const PHOTO_MS = 6000;
 function PhotoHero({ header, children }) {
   const reduceMotion = useMedia('(prefers-reduced-motion: reduce)');
   const [active, setActive] = useState(0);
+  // Only the first photo loads with the page. Each later one starts downloading one slide before it's
+  // shown, and the rotation waits until the first photo is on screen.
+  const [firstLoaded, setFirstLoaded] = useState(false);
+  const [upTo, setUpTo] = useState(0);
 
   useEffect(() => {
-    if (reduceMotion) return undefined;
+    if (reduceMotion || !firstLoaded) return undefined;
     const id = setInterval(() => setActive((i) => (i + 1) % HERO_PHOTOS.length), PHOTO_MS);
     return () => clearInterval(id);
-  }, [reduceMotion]);
+  }, [reduceMotion, firstLoaded]);
+
+  useEffect(() => {
+    if (reduceMotion || !firstLoaded) return;
+    setUpTo((u) => Math.max(u, Math.min(active + 1, HERO_PHOTOS.length - 1)));
+  }, [active, firstLoaded, reduceMotion]);
 
   return (
     <div className="relative isolate flex h-[100svh] min-h-[620px] flex-col overflow-hidden bg-canopy-900 text-white">
       <div aria-hidden="true" className="absolute inset-0 -z-10">
-        {HERO_PHOTOS.map((d, i) => (
-          <img
-            key={d.image}
-            src={d.image}
-            alt=""
-            fetchpriority={i === 0 ? 'high' : 'low'}
-            className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-[1400ms] ease-out ${i === active ? 'opacity-100' : 'opacity-0'} ${reduceMotion ? '' : 'animate-drift'}`}
-            style={{ objectPosition: d.position, animationDelay: `${-i * 5}s` }}
-            onError={(e) => {
-              e.currentTarget.style.display = 'none';
-            }}
-          />
-        ))}
+        {HERO_PHOTOS.map((d, i) =>
+          i > upTo ? null : (
+            <img
+              key={d.image}
+              {...responsive(d.image)}
+              sizes="100vw"
+              alt=""
+              fetchpriority={i === 0 ? 'high' : 'low'}
+              decoding="async"
+              onLoad={i === 0 ? () => setFirstLoaded(true) : undefined}
+              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-[1400ms] ease-out ${i === active && (i > 0 || firstLoaded) ? 'opacity-100' : 'opacity-0'} ${reduceMotion ? '' : 'animate-drift'}`}
+              style={{ objectPosition: d.position, animationDelay: `${-i * 5}s` }}
+              onError={(e) => {
+                e.currentTarget.style.display = 'none';
+                if (i === 0) setFirstLoaded(true);
+              }}
+            />
+          ),
+        )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 via-50% to-black/45" />
         <div className="absolute inset-0 bg-gradient-to-r from-black/45 via-black/10 via-60% to-transparent" />
       </div>
@@ -275,9 +291,23 @@ const LandingPage = () => {
           <p className="max-w-md text-lg leading-relaxed text-white/85">
             The metro, the office, the AC at night. Log what you do and CarbonMitra turns it into kilograms of CO₂e, then rewards every kilogram you avoid.
           </p>
-          <Link to={user ? '/dashboard' : '/register'} className="w-fit shrink-0 rounded-md bg-white px-5 py-3 font-semibold text-ink hover:bg-white/90">
-            {user ? 'Open dashboard' : 'Create a free account'}
-          </Link>
+          {user ? (
+            <Link to="/dashboard" className="w-fit shrink-0 rounded-md bg-white px-5 py-3 font-semibold text-ink hover:bg-white/90">
+              Open dashboard
+            </Link>
+          ) : (
+            <div className="shrink-0">
+              <div className="flex flex-wrap gap-3">
+                <Link to="/register" className="rounded-md bg-white px-5 py-3 font-semibold text-ink hover:bg-white/90">
+                  Create a free account
+                </Link>
+                <DemoButton
+                  className="inline-flex items-center gap-2 rounded-md border border-white/50 px-5 py-3 font-semibold text-white hover:bg-white/10 disabled:opacity-80"
+                  hintClassName="max-w-xs text-white/75"
+                />
+              </div>
+            </div>
+          )}
         </div>
       </PhotoHero>
 
@@ -330,9 +360,11 @@ const LandingPage = () => {
         <div className="grid lg:grid-cols-2">
           <div className="relative min-h-[320px] bg-canopy-50 lg:min-h-[560px]">
             <img
-              src="/media/sapling.jpg"
+              {...responsive('/media/sapling.jpg')}
+              sizes="(min-width: 1024px) 50vw, 100vw"
               alt="Hands pressing soil around a newly planted sapling"
               loading="lazy"
+              decoding="async"
               className="absolute inset-0 h-full w-full object-cover"
               onError={(e) => {
                 e.currentTarget.style.display = 'none';
@@ -370,7 +402,7 @@ const LandingPage = () => {
             {LEVELS.map((l, i) => (
               <li key={l.name} className="w-32 shrink-0 snap-start sm:w-auto">
                 <div className="-mb-3 flex h-32 items-end justify-center overflow-hidden">
-                  <Art src={`/media/levels/level-${i + 1}.png`} size={176} className="-mb-6" />
+                  <Art src={levelArtSrc(i + 1)} size={176} className="-mb-6" />
                 </div>
                 <p className="mt-2 border-t border-line pt-3 text-[15px] font-semibold leading-tight text-ink">{l.name}</p>
                 <p className="num text-[13px] text-muted">{l.min === 0 ? 'Start here' : `${formatNumber(l.min, 0)} points`}</p>
@@ -410,9 +442,18 @@ const LandingPage = () => {
         <div className="mx-auto max-w-6xl px-5 py-24 sm:px-8 lg:py-32">
           <h2 className="condensed max-w-[14ch] text-[44px] font-semibold leading-[1] text-white sm:text-[64px]">Start with how you got here today.</h2>
           <p className="mt-4 max-w-md text-lg text-white/85">One entry takes under a minute. Your first streak starts tomorrow.</p>
-          <Link to={user ? '/log-activity' : '/register'} className="mt-8 inline-block rounded-md bg-white px-5 py-3 font-semibold text-ink hover:bg-white/90">
-            {user ? 'Log an activity' : 'Create a free account'}
-          </Link>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link to={user ? '/log-activity' : '/register'} className="rounded-md bg-white px-5 py-3 font-semibold text-ink hover:bg-white/90">
+              {user ? 'Log an activity' : 'Create a free account'}
+            </Link>
+            {!user && (
+              <DemoButton
+                label="Look around the demo first"
+                className="inline-flex items-center gap-2 rounded-md border border-white/50 px-5 py-3 font-semibold text-white hover:bg-white/10 disabled:opacity-80"
+                hintClassName="w-full text-white/75"
+              />
+            )}
+          </div>
         </div>
       </section>
 

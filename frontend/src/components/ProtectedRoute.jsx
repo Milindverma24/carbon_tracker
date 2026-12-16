@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { PageLoader } from './ui';
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
-  const { user, loading } = useAuth();
+  const { user, loading, exitTo } = useAuth();
   const location = useLocation();
 
   if (loading) {
@@ -16,6 +16,8 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
   }
 
   if (!user) {
+    // Signed out on purpose: go where the sign-out asked (home, or sign-up when leaving the demo)
+    if (exitTo) return <Navigate to={exitTo} replace />;
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
 

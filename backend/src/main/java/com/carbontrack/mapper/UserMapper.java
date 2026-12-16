@@ -19,6 +19,7 @@ public class UserMapper {
                 .organizationName(user.getOrganization() != null ? user.getOrganization().getName() : null)
                 .profilePicture(user.getProfilePicture())
                 .emailNotifications(user.wantsEmailNotifications())
+                .demo(user.isDemo())
                 .build();
     }
 }

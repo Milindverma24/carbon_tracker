@@ -50,7 +50,16 @@ public class User {
     @Builder.Default
     private Boolean emailNotifications = true;
 
+    @Column(name = "created_at", nullable = false, updatable = false)
+    @Builder.Default
+    private java.time.LocalDateTime createdAt = java.time.LocalDateTime.now();
+
+    public boolean isDemo() {
+        return provider == AuthProvider.DEMO;
+    }
+
+    /** Demo accounts have made-up addresses, so they never get email. */
     public boolean wantsEmailNotifications() {
-        return emailNotifications == null || emailNotifications;
+        return !isDemo() && (emailNotifications == null || emailNotifications);
     }
 }

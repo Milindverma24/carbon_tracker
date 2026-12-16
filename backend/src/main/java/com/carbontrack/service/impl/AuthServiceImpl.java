@@ -108,11 +108,12 @@ public class AuthServiceImpl implements AuthService {
 
         Role userRole = Role.ROLE_USER;
         if (registerRequest.getRole() != null) {
-            try {
-                userRole = Role.valueOf(registerRequest.getRole().toUpperCase());
-            } catch (IllegalArgumentException e) {
-                throw new BadRequestException("Invalid role specified. Must be ROLE_USER, ROLE_ADMIN or ROLE_ORGANIZATION_ADMIN");
-            }
+            // Admins are made by an existing admin, never by signing up
+            userRole = switch (registerRequest.getRole().trim().toUpperCase(java.util.Locale.ROOT)) {
+                case "ROLE_USER" -> Role.ROLE_USER;
+                case "ROLE_ORGANIZATION_ADMIN" -> Role.ROLE_ORGANIZATION_ADMIN;
+                default -> throw new BadRequestException("Choose either an individual or an organization account.");
+            };
         }
 
         Organization organization = null;
@@ -133,6 +134,10 @@ public class AuthServiceImpl implements AuthService {
         else if (registerRequest.getOrganizationId() != null) {
             organization = organizationRepository.findById(registerRequest.getOrganizationId())
                     .orElseThrow(() -> new ResourceNotFoundException("Organization", "id", registerRequest.getOrganizationId()));
+            // Demo teams are deleted after a day, so real accounts can't join one
+            if (organization.getAdminUser() != null && organization.getAdminUser().isDemo()) {
+                throw new BadRequestException("That ID belongs to a demo team. Ask your organization for its join ID.");
+            }
         }
 
         User user = User.builder()

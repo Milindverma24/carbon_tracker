@@ -4,9 +4,34 @@ import { toast } from 'react-toastify';
 
 const AuthContext = createContext(null);
 
+/** What the login, register and demo endpoints return, turned into the stored session. */
+function profileFrom(data) {
+  return {
+    id: data.userId,
+    username: data.username,
+    email: data.email,
+    role: data.role,
+    organizationId: data.organizationId,
+    organizationName: data.organizationName,
+    demo: Boolean(data.demo),
+  };
+}
+
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  // Where to go after signing out on purpose. The route guard uses it instead of /login, because a
+  // navigate() fired next to the sign-out would race the guard's own redirect.
+  const [exitTo, setExitTo] = useState(null);
+
+  const storeSession = useCallback((data) => {
+    const userProfile = profileFrom(data);
+    localStorage.setItem('token', data.accessToken);
+    localStorage.setItem('refreshToken', data.refreshToken);
+    localStorage.setItem('user', JSON.stringify(userProfile));
+    setExitTo(null);
+    setUser(userProfile);
+  }, []);
 
   useEffect(() => {
     const storedUser = localStorage.getItem('user');
@@ -28,20 +53,7 @@ export const AuthProvider = ({ children }) => {
     try {
       const response = await api.post('/api/auth/login', { usernameOrEmail, password });
       if (response.data.success) {
-        const data = response.data.data;
-        const userProfile = {
-          id: data.userId,
-          username: data.username,
-          email: data.email,
-          role: data.role,
-          organizationId: data.organizationId,
-          organizationName: data.organizationName,
-        };
-        localStorage.setItem('token', data.accessToken);
-        localStorage.setItem('refreshToken', data.refreshToken);
-        localStorage.setItem('user', JSON.stringify(userProfile));
-        setUser(userProfile);
-        
+        storeSession(response.data.data);
         return true;
       }
     } catch (error) {
@@ -62,19 +74,7 @@ export const AuthProvider = ({ children }) => {
         organizationId: organizationId || undefined,
       });
       if (response.data.success) {
-        const data = response.data.data;
-        const userProfile = {
-          id: data.userId,
-          username: data.username,
-          email: data.email,
-          role: data.role,
-          organizationId: data.organizationId,
-          organizationName: data.organizationName,
-        };
-        localStorage.setItem('token', data.accessToken);
-        localStorage.setItem('refreshToken', data.refreshToken);
-        localStorage.setItem('user', JSON.stringify(userProfile));
-        setUser(userProfile);
+        storeSession(response.data.data);
         toast.success('Your account is ready.');
         return true;
       }
@@ -85,29 +85,45 @@ export const AuthProvider = ({ children }) => {
     return false;
   };
 
+  /** "Try the demo": the server makes a throwaway account with a month of sample data. */
+  const startDemo = async () => {
+    try {
+      const response = await api.post('/api/auth/demo');
+      if (response.data.success) {
+        storeSession(response.data.data);
+        return true;
+      }
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "We couldn't start the demo. Try again in a moment."));
+    }
+    return false;
+  };
+
   /**
    * Logout: blacklist tokens on the server first, then clear local state.
    * This ensures revoked tokens cannot be reused even before their natural expiry.
    */
-  const logout = useCallback(async () => {
+  const logout = useCallback(async (redirectTo = '/') => {
     const accessToken = localStorage.getItem('token');
     const refreshToken = localStorage.getItem('refreshToken');
 
-    // Attempt to blacklist tokens on the backend
-    if (accessToken || refreshToken) {
-      try {
-        await api.post('/api/auth/logout', { accessToken, refreshToken });
-      } catch {
-        // If the server is unreachable, still proceed with local logout
-      }
-    }
-
+    // Clear the local session first, so requests still in flight that come back 401 once the
+    // tokens are revoked aren't mistaken for an expired session
     localStorage.removeItem('token');
     localStorage.removeItem('refreshToken');
     localStorage.removeItem('user');
     sessionStorage.clear();
+    setExitTo(redirectTo);
     setUser(null);
-    
+
+    // Then revoke both tokens on the server (they're sent in the body)
+    if (accessToken || refreshToken) {
+      try {
+        await api.post('/api/auth/logout', { accessToken, refreshToken });
+      } catch {
+        // If the server is unreachable, the local session is already gone
+      }
+    }
   }, []);
 
   const fetchUserProfile = useCallback(async () => {
@@ -144,7 +160,7 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, handleOAuth2LoginSuccess, updateUserState }}>
+    <AuthContext.Provider value={{ user, loading, exitTo, login, register, startDemo, logout, handleOAuth2LoginSuccess, updateUserState }}>
       {children}
     </AuthContext.Provider>
   );

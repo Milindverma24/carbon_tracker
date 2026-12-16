@@ -234,6 +234,9 @@ const Profile = () => {
                 </span>
               )}
             </div>
+            {user?.demo ? (
+              <p className="text-[13px] text-muted">Photos are turned off in the demo.</p>
+            ) : (
             <div className="space-y-2">
               <div className="flex flex-wrap gap-2">
                 <button type="button" className="btn-secondary btn-sm" onClick={() => fileRef.current?.click()}>
@@ -246,6 +249,7 @@ const Profile = () => {
               <p className="text-[13px] text-muted">{photoChanged ? 'New photo selected. Save to keep it.' : 'Square photos look best.'}</p>
               <input ref={fileRef} type="file" accept="image/*" onChange={onFile} className="hidden" />
             </div>
+            )}
           </div>
 
           <Field label="Username" htmlFor="username" error={errors.username?.message}>
@@ -282,9 +286,9 @@ const Profile = () => {
                 </label>
                 <p className="mt-1 text-[13px] text-muted">Streak reminders, a weekly summary on Sundays, and a note when you earn a badge.</p>
               </div>
-              <Toggle id="emails" label="Email updates" checked={user?.emailNotifications !== false} onChange={toggleEmails} disabled={savingPrefs} />
+              <Toggle id="emails" label="Email updates" checked={!user?.demo && user?.emailNotifications !== false} onChange={toggleEmails} disabled={savingPrefs || user?.demo} />
             </div>
-            <p className="mt-3 text-[13px] text-muted">Password reset emails are always sent.</p>
+            <p className="mt-3 text-[13px] text-muted">{user?.demo ? "The demo doesn't send email." : 'Password reset emails are always sent.'}</p>
           </section>
 
           <section className="panel panel-pad text-sm">
@@ -296,7 +300,7 @@ const Profile = () => {
               </div>
               <div className="flex justify-between gap-3">
                 <dt className="text-muted">Sign-in method</dt>
-                <dd className="text-ink">{user?.provider === 'GOOGLE' ? 'Google' : 'Email and password'}</dd>
+                <dd className="text-ink">{user?.demo ? 'Demo account' : user?.provider === 'GOOGLE' ? 'Google' : 'Email and password'}</dd>
               </div>
               {user?.organizationName && (
                 <div className="flex justify-between gap-3">
@@ -305,7 +309,7 @@ const Profile = () => {
                 </div>
               )}
             </dl>
-            {user?.provider !== 'GOOGLE' && (
+            {user?.provider !== 'GOOGLE' && !user?.demo && (
               <p className="mt-4 border-t border-line pt-4 text-[13px] text-muted">
                 To change your password, use{' '}
                 <Link to="/forgot-password" className="link">

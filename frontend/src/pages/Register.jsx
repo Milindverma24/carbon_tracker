@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import AuthLayout, { Divider, GoogleButton } from '../components/AuthLayout';
+import DemoButton from '../components/DemoButton';
 import { Field, Spinner } from '../components/ui';
 
 const Register = () => {
@@ -137,6 +138,14 @@ const Register = () => {
           {isSubmitting ? 'Creating account…' : 'Create account'}
         </button>
       </form>
+
+      <section className="mt-8 border-t border-line pt-6">
+        <h2 className="font-semibold text-ink">Not ready to sign up?</h2>
+        <p className="mt-1 text-sm text-muted">Open a demo account with a month of sample entries, badges and a team. No sign-up needed. It's deleted after 24 hours.</p>
+        <div className="mt-4">
+          <DemoButton />
+        </div>
+      </section>
     </AuthLayout>
   );
 };

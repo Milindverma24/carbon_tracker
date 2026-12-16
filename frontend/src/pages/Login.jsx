@@ -5,6 +5,7 @@ import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import AuthLayout, { Divider, GoogleButton } from '../components/AuthLayout';
 import { Field, Spinner } from '../components/ui';
+import DemoButton from '../components/DemoButton';
 
 const Login = () => {
   const { login, user } = useAuth();
@@ -89,6 +90,14 @@ const Login = () => {
           {isSubmitting ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
+
+      <section className="mt-8 border-t border-line pt-6">
+        <h2 className="font-semibold text-ink">Just looking?</h2>
+        <p className="mt-1 text-sm text-muted">Open a demo account with a month of sample entries, badges and a team. No sign-up needed. It's deleted after 24 hours.</p>
+        <div className="mt-4">
+          <DemoButton />
+        </div>
+      </section>
     </AuthLayout>
   );
 };

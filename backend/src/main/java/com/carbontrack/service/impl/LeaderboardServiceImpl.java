@@ -104,6 +104,8 @@ public class LeaderboardServiceImpl implements LeaderboardService {
 
         Map<Long, User> users = userRepository.findAllById(rows.keySet()).stream()
                 .filter(u -> Boolean.TRUE.equals(u.getEnabled()))
+                // Demo accounts only ever see themselves; nobody else sees them
+                .filter(u -> !u.isDemo() || u.getId().equals(currentUser != null ? currentUser.getId() : null))
                 .collect(Collectors.toMap(User::getId, Function.identity()));
 
         List<Map.Entry<Long, Row>> ranked = rows.entrySet().stream()

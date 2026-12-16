@@ -2,6 +2,7 @@ package com.carbontrack.controller;
 
 import com.carbontrack.dto.*;
 import com.carbontrack.service.AuthService;
+import com.carbontrack.service.DemoAccountService;
 import com.carbontrack.security.RateLimiter;
 import java.time.Duration;
 import io.swagger.v3.oas.annotations.Operation;
@@ -19,10 +20,22 @@ public class AuthController {
 
     private final AuthService authService;
     private final RateLimiter rateLimiter;
+    private final DemoAccountService demoAccountService;
 
-    public AuthController(AuthService authService, RateLimiter rateLimiter) {
+    public AuthController(AuthService authService, RateLimiter rateLimiter, DemoAccountService demoAccountService) {
         this.authService = authService;
         this.rateLimiter = rateLimiter;
+        this.demoAccountService = demoAccountService;
+    }
+
+    @PostMapping("/demo")
+    @Operation(summary = "Start a demo: a throwaway account with sample data, deleted after 24 hours")
+    public ResponseEntity<ApiResponse<AuthResponse>> startDemo(HttpServletRequest request) {
+        // Each demo writes a few hundred rows, so keep it to a handful per visitor and a cap per day overall
+        rateLimiter.check("demo-ip", request.getRemoteAddr(), 5, Duration.ofHours(1));
+        rateLimiter.check("demo-all", "all", 500, Duration.ofDays(1));
+        AuthResponse response = demoAccountService.createDemoAccount();
+        return ResponseEntity.ok(ApiResponse.success("Demo account ready", response));
     }
 
     @PostMapping("/login")

@@ -50,6 +50,7 @@ api.interceptors.response.use(
     const isAuthEndpoint = originalRequest.url?.includes('/api/auth/login')
       || originalRequest.url?.includes('/api/auth/refresh')
       || originalRequest.url?.includes('/api/auth/register')
+      || originalRequest.url?.includes('/api/auth/demo')
       || originalRequest.url?.includes('/api/auth/logout');
 
     if (error.response?.status === 401 && !originalRequest._retry && !isAuthEndpoint) {
@@ -113,11 +114,14 @@ api.interceptors.response.use(
  * Used when token refresh fails or no refresh token is available.
  */
 function clearSessionAndRedirect() {
+  // No tokens left means the person signed out themselves (a request that was still in flight
+  // came back 401). That isn't an expired session, so don't send them to the sign-in page.
+  const hadSession = localStorage.getItem('token') || localStorage.getItem('refreshToken');
   localStorage.removeItem('token');
   localStorage.removeItem('refreshToken');
   localStorage.removeItem('user');
   // Use replace to prevent back button returning to authenticated page
-  if (!window.location.pathname.includes('/login')) {
+  if (hadSession && !window.location.pathname.includes('/login')) {
     window.location.replace('/login?session=expired');
   }
 }

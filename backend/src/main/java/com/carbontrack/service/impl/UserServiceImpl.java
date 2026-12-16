@@ -125,6 +125,9 @@ public class UserServiceImpl implements UserService {
         if (request.getProfilePicture() != null && !request.getProfilePicture().isBlank()
                 && request.getProfilePicture().startsWith("data:image/")
                 && !request.getProfilePicture().equals(user.getProfilePicture())) {
+            if (user.isDemo()) {
+                throw new BadRequestException("Profile photos are turned off in the demo. Create an account to add one.");
+            }
             if (!request.getProfilePicture().matches("^data:image/(png|jpe?g|webp);base64,[A-Za-z0-9+/=\\s]+$")) {
                 throw new BadRequestException("Upload a PNG, JPEG or WebP image.");
             }

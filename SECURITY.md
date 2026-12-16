@@ -13,6 +13,7 @@ Only the latest version on the `main` branch, which is what runs on the live sit
 ### Accounts and passwords
 
 - Passwords are hashed with BCrypt and never stored or logged in plain text.
+- Sign-up can only create an individual account or an organization-admin account. The admin role can't be requested at sign-up; only an existing admin can make another.
 - Passwords must be 8 to 72 characters. BCrypt ignores anything past 72 bytes, so longer passwords are refused rather than silently cut short.
 - **Forgot password:**
   - The response is the same whether or not the email has an account, so the form can't be used to find out who is registered.
@@ -44,9 +45,21 @@ Limits are counted in Redis, so they hold across restarts and across several ser
 | Forgot password | 10 per IP address per hour, and 3 per email address per hour |
 | Reset password | 10 per IP address per 15 minutes |
 | Refresh token | 60 per IP address per 5 minutes |
-| AI assistant | 30 per user per 10 minutes |
+| Try the demo | 5 per IP address per hour, and 500 a day in total |
+| AI assistant | 30 per user, and 60 per IP address, per 10 minutes |
 
 Going over a limit returns HTTP 429 with a `Retry-After` header. If Redis is unreachable, requests are allowed, so an outage doesn't lock everyone out.
+
+### Demo accounts
+
+"Try the demo" creates a separate throwaway account for each visitor (`POST /api/auth/demo`). Because anyone can make one without signing up, they are locked down:
+
+- **No password and no real address.** The account has no password, so nobody can sign in to it again. Its email address ends in `.invalid`, so password resets and emails are never sent.
+- **Not an admin.** It is the organization admin of its own demo team only, so admin endpoints return 403.
+- **No uploads.** Profile photos are refused, so the demo can't be used to put files on Cloudinary.
+- **Kept to itself.** A demo account only appears on its own leaderboard. Real accounts can't join a demo team.
+- **Deleted after 24 hours.** A job runs every hour and deletes expired demo accounts with their entries, goals, badges and team.
+- **Limited.** Demo accounts are rate-limited per IP address and per day (see the table above). The AI assistant has a per-IP limit too, so opening several demos doesn't multiply its allowance.
 
 ### Access control
 

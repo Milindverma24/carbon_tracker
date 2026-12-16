@@ -160,7 +160,7 @@ const AdminDashboard = () => {
                           <span className={`chip ${u.role === 'ROLE_USER' ? 'bg-mist text-body' : 'bg-canopy-50 text-canopy-600'}`}>{roleLabel[u.role] ?? u.role}</span>
                         </td>
                         <td className="text-body">{u.organizationName || <span className="text-muted">None</span>}</td>
-                        <td className="text-body">{u.provider === 'GOOGLE' ? 'Google' : 'Email'}</td>
+                        <td className="text-body">{u.provider === 'DEMO' ? 'Demo' : u.provider === 'GOOGLE' ? 'Google' : 'Email'}</td>
                         <td className="text-right">
                           {u.id !== user?.id && (
                             <button type="button" onClick={() => setDeleting(u)} className="rounded-md p-1.5 text-muted hover:bg-danger-soft hover:text-danger" aria-label={`Delete ${u.username}`}>

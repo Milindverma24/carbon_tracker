@@ -15,6 +15,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByEmail(String email);
     boolean existsByUsername(String username);
     boolean existsByEmail(String email);
+
+    List<User> findByProviderAndCreatedAtBefore(com.carbontrack.entity.AuthProvider provider, java.time.LocalDateTime before);
+
+    long countByOrganizationId(Long organizationId);
     
     @Query("SELECT u FROM User u LEFT JOIN FETCH u.organization")
     List<User> findAllWithOrganization();

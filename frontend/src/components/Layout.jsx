@@ -1,5 +1,5 @@
 import React, { Suspense, useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
   PenLine,
@@ -153,9 +153,24 @@ function Sidebar({ onNavigate, onSignOut }) {
   );
 }
 
+/** Shown on every page of a demo session, so nobody mistakes it for their own account. */
+function DemoBanner({ onCreateAccount, busy }) {
+  return (
+    <div className="no-print border-b border-turmeric/30 bg-turmeric-soft">
+      <div className="mx-auto flex w-full max-w-[1180px] flex-col gap-2 px-4 py-2.5 text-sm text-turmeric-deep sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-10">
+        <p>
+          <span className="font-semibold">You're in the demo.</span> Everything here is sample data, and the account is deleted 24 hours after it was opened.
+        </p>
+        <button type="button" onClick={onCreateAccount} disabled={busy} className="w-fit shrink-0 font-semibold underline underline-offset-2 hover:no-underline">
+          Create your own account
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function Shell() {
-  const { logout } = useAuth();
-  const navigate = useNavigate();
+  const { user, logout } = useAuth();
   const location = useLocation();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
@@ -166,10 +181,15 @@ function Shell() {
     window.scrollTo(0, 0);
   }, [location.pathname]);
 
+  // The route guard moves the page once the session is cleared (see exitTo in AuthContext)
   const signOut = async () => {
     setSigningOut(true);
-    await logout();
-    navigate('/', { replace: true });
+    await logout('/');
+  };
+
+  const leaveDemoForSignUp = async () => {
+    setSigningOut(true);
+    await logout('/register');
   };
 
   return (
@@ -211,6 +231,8 @@ function Shell() {
         </div>
       )}
 
+      {user?.demo && <DemoBanner onCreateAccount={leaveDemoForSignUp} busy={signingOut} />}
+
       <main id="main" className="mx-auto w-full max-w-[1180px] px-4 pb-24 pt-6 sm:px-6 lg:px-10 lg:pt-10">
         <Suspense fallback={<PageLoader />}>
           <Outlet />
@@ -222,7 +244,7 @@ function Shell() {
       <ConfirmDialog
         open={confirmSignOut}
         title="Sign out?"
-        message="You'll need to sign in again to log activities."
+        message={user?.demo ? 'This ends the demo. Its sample data is deleted within a day.' : "You'll need to sign in again to log activities."}
         confirmLabel="Sign out"
         tone="primary"
         busy={signingOut}

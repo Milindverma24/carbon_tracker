@@ -13,7 +13,7 @@ export default function AuthLayout({ title, subtitle, children, footer, backTo =
       <aside className="relative isolate hidden flex-col justify-between overflow-hidden bg-canopy-900 p-10 lg:flex xl:p-12">
         <Backdrop
           image="/media/auth.jpg"
-          videos={['/media/auth.mp4']}
+          eager
           scrim="bg-gradient-to-b from-black/45 via-transparent via-40% to-black/70"
         />
         <Link to="/" className="w-fit">

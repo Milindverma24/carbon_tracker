@@ -7,7 +7,7 @@ import BadgeMedal, { TIERS } from '../components/BadgeMedal';
 import { ErrorState, PageHeader, PageLoader, ProgressBar } from '../components/ui';
 import { formatDate, formatKg, formatNumber, formatPoints } from '../lib/format';
 import { LEVELS } from '../lib/rewards';
-import { Art } from '../components/Media';
+import { Art, levelArtSrc } from '../components/Media';
 
 const PROGRESS_UNITS = {
   STREAK_DAYS: ['day in a row', 'days in a row'],
@@ -155,7 +155,7 @@ const Rewards = () => {
         <section className="panel panel-pad lg:col-span-2">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="flex items-center gap-4">
-              <Art src={`/media/levels/level-${summary.levelIndex}.png`} alt="" size={76} />
+              <Art src={levelArtSrc(summary.levelIndex)} alt="" size={76} />
               <div>
                 <p className="text-sm text-muted">Level {summary.levelIndex} of {LEVELS.length}</p>
                 <p className="font-display text-3xl font-semibold text-ink">{summary.levelName}</p>

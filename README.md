@@ -11,6 +11,8 @@
 <p align="center">
   <a href="https://carbon-tracker-nine-mu.vercel.app"><strong>Open the live site</strong></a>
   &nbsp;·&nbsp;
+  <a href="#try-it-without-signing-up">Try the demo</a>
+  &nbsp;·&nbsp;
   <a href="#run-it-locally">Run it locally</a>
   &nbsp;·&nbsp;
   <a href="SECURITY.md">Security</a>
@@ -36,6 +38,30 @@ CarbonMitra is a carbon footprint tracker built for everyday life in India. Each
 
 It is a full-stack app: a React frontend on Vercel and a Spring Boot API on Render, with PostgreSQL (Neon), Redis (Upstash), email through Resend and an optional AI assistant through Cohere.
 
+## Try it without signing up
+
+Press **Try the demo** on the [live site](https://carbon-tracker-nine-mu.vercel.app) (on the home page or the sign-in page). You get your own account straight away, already filled in:
+
+- a month of entries: metro and car commutes, meals, electricity and weekend shopping
+- a live streak, badges and a level
+- one finished goal and one in progress
+- a team of three teammates, so the organization page has something to show
+
+You can log, delete and explore everything a normal account can. Each visitor gets a separate copy, so nobody sees anyone else's changes.
+
+What's different about a demo account:
+
+- It can't be signed in to again, has no email address and never gets email.
+- Profile photos are turned off.
+- It only appears on its own leaderboard, never on anyone else's.
+- It's deleted, with all its data, 24 hours after it was opened.
+
+**Create your own account** in the yellow bar ends the demo and opens sign-up. The free server sleeps when idle, so the first demo of the day can take up to a minute to start.
+
+<p align="center">
+  <img src="docs/screenshots/demo-team.jpg" alt="Organization page in a demo account: the yellow demo bar at the top, total and per-member emissions, and four demo members" width="100%" />
+</p>
+
 ## A tour of the app
 
 ### Landing page
@@ -52,10 +78,10 @@ The hero cycles through four photos of an ordinary weekday (the metro to work, t
 
 ### Signing in
 
-Email and password, or Google. Password reset links are emailed and expire after 15 minutes.
+Email and password, or Google. Password reset links are emailed and expire after 15 minutes. Anyone who just wants to look around can open the demo from here.
 
 <p align="center">
-  <img src="docs/screenshots/sign-in.jpg" alt="Sign-in page with a photo of a metro line above a tree-lined street" width="100%" />
+  <img src="docs/screenshots/sign-in.jpg" alt="Sign-in page with a photo of a metro line above a tree-lined street, and a 'Just looking? Try the demo' section under the form" width="100%" />
 </p>
 
 ### Overview
@@ -158,8 +184,15 @@ To keep it fair, each entry has a sensible maximum (for example 2,000 km of bus)
 - **Type.** Headings are set in [Anek Latin](https://fonts.google.com/specimen/Anek+Latin) by Ek Type, a type foundry in India, at a semi-condensed width; body text is Hanken Grotesk.
 - **Colour.** Deep forest green for actions, turmeric yellow only for points and rewards, and one colour per category (transport, electricity, food, shopping) used consistently across charts and lists.
 - **Accessible by default.** Visible keyboard focus, labelled form fields, and animation that stops for anyone who asks their device for reduced motion.
+- **Fast images.** Photos are served as WebP at two or three widths, so a phone downloads a 30–120 KB file instead of a 250–480 KB JPEG. Only the first hero photo loads with the page; each later one downloads just before it's shown. Photos further down load as you scroll. The first screen went from about 1.9 MB of images to about 180 KB.
 
-All photos and the level illustrations live in [`frontend/public/media`](frontend/public/media). Replace a file with one of the same name and the site picks it up; a missing file is skipped rather than shown broken.
+All photos and the level illustrations live in [`frontend/public/media`](frontend/public/media). To change one, replace the original (`hero.jpg`, `levels/level-3.png` and so on) and run:
+
+```bash
+cd frontend && npm run images
+```
+
+That rebuilds the WebP copies using the widths in [`src/lib/media-widths.json`](frontend/src/lib/media-widths.json). Commit the new `.webp` files along with the original. A missing file is skipped rather than shown broken.
 
 ## How it's built
 
@@ -204,7 +237,8 @@ carbon_track/
 │   │   └── db/migration/  Flyway SQL migrations
 │   └── pom.xml
 ├── frontend/
-│   ├── public/media/      Photos and level illustrations
+│   ├── public/media/      Photos and level illustrations (originals + WebP copies)
+│   ├── scripts/           optimize-images.mjs (npm run images)
 │   ├── src/
 │   │   ├── components/    Layout, UI kit, media helpers, assistant
 │   │   ├── context/       Auth and rewards state
@@ -224,7 +258,7 @@ carbon_track/
 
 ## Run it locally
 
-You need Java 17+, Node.js 18+, Maven, PostgreSQL 14+ and Redis. Docker is the quickest way to get the last two:
+You need Java 17+, Node.js 20+, Maven, PostgreSQL 14+ and Redis. Docker is the quickest way to get the last two:
 
 ```bash
 docker run -d --name cm-postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=carbonmitra -p 5432:5432 postgres:16
@@ -312,7 +346,9 @@ The main protections, in brief. [SECURITY.md](SECURITY.md) has the full list and
   - Access tokens last 15 minutes and refresh tokens 7 days.
   - Each token is typed, so a refresh token can't be used as an access token, and refresh tokens are rotated on every use.
   - Signing out revokes both tokens in Redis.
-- **Rate limits** apply to sign-in (per IP address and per account), registration, password reset emails (per address) and the AI assistant.
+- **Rate limits** apply to sign-in (per IP address and per account), registration, password reset emails (per address), demo accounts and the AI assistant.
+- **Sign-up** can only make individual or organization-admin accounts. Admin accounts can't be self-registered.
+- **Demo accounts** have no password or real email address, stay off other people's leaderboards and are deleted after 24 hours.
 - **Access control:** admin and organization endpoints check roles, and users can only change their own entries.
 - **Browser protections:** a strict Content-Security-Policy, HSTS, `X-Frame-Options: DENY` and a CORS allow-list.
 - **Google sign-in** returns tokens in the URL fragment, so they never reach a server log.

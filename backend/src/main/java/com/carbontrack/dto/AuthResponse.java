@@ -20,4 +20,5 @@ public class AuthResponse {
     private String role;
     private Long organizationId;
     private String organizationName;
+    private boolean demo;
 }

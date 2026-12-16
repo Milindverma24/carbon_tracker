@@ -126,7 +126,7 @@ const OrganizationDashboard = () => {
                           </span>
                         </td>
                         <td className="text-body">{m.email}</td>
-                        <td className="text-body">{m.provider === 'GOOGLE' ? 'Google' : 'Email'}</td>
+                        <td className="text-body">{m.provider === 'DEMO' ? 'Demo' : m.provider === 'GOOGLE' ? 'Google' : 'Email'}</td>
                         <td className="text-right">
                           <span className={`chip ${m.role === 'ROLE_USER' ? 'bg-mist text-body' : 'bg-canopy-50 text-canopy-600'}`}>{roleLabel[m.role] ?? m.role}</span>
                         </td>
